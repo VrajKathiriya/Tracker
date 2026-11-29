@@ -50,7 +50,8 @@ export async function fetchStudySessions(): Promise<StudySession[]> {
       const { data, error } = await supabase
         .from('study_sessions')
         .select('*')
-        .order('session_date', { ascending: false });
+        .order('session_date', { ascending: false })
+        .order('created_at', { ascending: false });
 
       if (!error && data) {
         const cloudSessions = data as StudySession[];

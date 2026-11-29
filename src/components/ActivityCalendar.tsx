@@ -113,8 +113,10 @@ export function ActivityCalendar({
     }
   }
 
-  // Selected Day data
-  const selectedDaySessions = sessions.filter((s) => s.session_date === selectedDate);
+  // Selected Day data (latest logged session at the top)
+  const selectedDaySessions = sessions
+    .filter((s) => s.session_date === selectedDate)
+    .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
   const selectedDayTotalSeconds = selectedDaySessions.reduce(
     (acc, s) => acc + (s.duration_seconds !== undefined ? s.duration_seconds : s.duration_minutes * 60),
     0
@@ -390,7 +392,7 @@ export function ActivityCalendar({
             </div>
           ) : (
             <div 
-              className="space-y-2 max-h-56 overflow-y-auto no-scrollbar scrollbar-none"
+              className="space-y-2 max-h-96 overflow-y-auto no-scrollbar scrollbar-none"
               style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
             >
               {selectedDaySessions.map((s) => (

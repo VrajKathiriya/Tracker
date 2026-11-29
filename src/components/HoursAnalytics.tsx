@@ -25,17 +25,38 @@ interface HoursAnalyticsProps {
 export function HoursAnalytics({ sessions, onSessionDeleted, currentWeek }: HoursAnalyticsProps) {
   const [todayStr, setTodayStr] = useState<string>('');
   const [currentDayOfWeek, setCurrentDayOfWeek] = useState<number>(1);
-  const [monday, setMonday] = useState<Date | null>(null);
+  const [currentWeekMondayKey, setCurrentWeekMondayKey] = useState<string>('');
+
+  const getWeekMondayKey = (dateStr: string): string => {
+    const parts = dateStr.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return '';
+    const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+    const day = dt.getDay();
+    const diff = day === 0 ? -6 : 1 - day;
+    dt.setDate(dt.getDate() + diff);
+    const yy = dt.getFullYear();
+    const mm = String(dt.getMonth() + 1).padStart(2, '0');
+    const dd = String(dt.getDate()).padStart(2, '0');
+    return `${yy}-${mm}-${dd}`;
+  };
+
+  const formatWeekRange = (mondayKey: string): string => {
+    const parts = mondayKey.split('-').map(Number);
+    if (parts.length !== 3 || parts.some(isNaN)) return mondayKey;
+    const start = new Date(parts[0], parts[1] - 1, parts[2]);
+    const end = new Date(start);
+    end.setDate(start.getDate() + 6);
+    const fmt = (d: Date) =>
+      d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+    return `${fmt(start)} – ${fmt(end)}, ${end.getFullYear()}`;
+  };
 
   React.useEffect(() => {
     const now = new Date();
-    setTodayStr(now.toISOString().split('T')[0]);
-    const d = now.getDay();
-    setCurrentDayOfWeek(d);
-    const diff = now.getDate() - d + (d === 0 ? -6 : 1);
-    const mon = new Date(now.setDate(diff));
-    mon.setHours(0, 0, 0, 0);
-    setMonday(mon);
+    const today = now.toISOString().split('T')[0];
+    setTodayStr(today);
+    setCurrentDayOfWeek(now.getDay());
+    setCurrentWeekMondayKey(getWeekMondayKey(today));
   }, []);
 
   // Daily target: Sunday = 2.5h, Weekday = 6.5h, Saturday = 6.5h
@@ -48,10 +69,9 @@ export function HoursAnalytics({ sessions, onSessionDeleted, currentWeek }: Hour
   const todayProgressPercent = Math.min(100, (todayHours / dailyTargetHours) * 100);
 
   // 2. Calculate This Week's Hours (Monday to Sunday)
-  const thisWeekSessions = monday ? sessions.filter(s => {
-    const sessionDate = new Date(s.session_date);
-    return sessionDate >= monday;
-  }) : [];
+  const thisWeekSessions = currentWeekMondayKey
+    ? sessions.filter(s => getWeekMondayKey(s.session_date) === currentWeekMondayKey)
+    : [];
 
   const weekMinutes = thisWeekSessions.reduce((acc, s) => acc + s.duration_minutes, 0);
   const weekHours = weekMinutes / 60;
@@ -72,19 +92,36 @@ export function HoursAnalytics({ sessions, onSessionDeleted, currentWeek }: Hour
   const grandTargetHours = 1760;
   const totalProgressPercent = Math.min(100, (totalHours / grandTargetHours) * 100);
 
-  // Breakdown by category this week
-  const categoryHours = (cat: StudyCategory) => {
-    const mins = thisWeekSessions
+  // Group all sessions by Monday week key, newest week first (always include current week)
+  const weeklyBucketsMap: Record<string, StudySession[]> = {};
+  if (currentWeekMondayKey) {
+    weeklyBucketsMap[currentWeekMondayKey] = [];
+  }
+  sessions.forEach((s) => {
+    const wkKey = getWeekMondayKey(s.session_date);
+    if (!wkKey) return;
+    if (!weeklyBucketsMap[wkKey]) {
+      weeklyBucketsMap[wkKey] = [];
+    }
+    weeklyBucketsMap[wkKey].push(s);
+  });
+
+  const sortedWeekKeys = Object.keys(weeklyBucketsMap).sort((a, b) => b.localeCompare(a));
+
+  const SUBJECT_CARDS: { category: StudyCategory; label: string; colorClass: string; planText: string }[] = [
+    { category: 'dsa', label: 'DSA (Python)', colorClass: 'text-amber-400', planText: 'Plan: 18h (P1)' },
+    { category: 'system_design', label: 'System Design', colorClass: 'text-blue-400', planText: 'Plan: 9h (P1)' },
+    { category: 'applied_ai', label: 'Applied AI', colorClass: 'text-emerald-400', planText: 'Plan: 9h (P1)' },
+    { category: 'core_cs', label: 'Core CS', colorClass: 'text-cyan-400', planText: 'Months 7-10' },
+    { category: 'revision', label: 'Revision / Buffer', colorClass: 'text-purple-400', planText: 'Plan: 4h' },
+  ];
+
+  const getCategoryHours = (weekSessions: StudySession[], cat: StudyCategory) => {
+    const mins = weekSessions
       .filter(s => s.category === cat)
       .reduce((acc, s) => acc + s.duration_minutes, 0);
     return mins / 60;
   };
-
-  const dsaHrs = categoryHours('dsa');
-  const sysDesignHrs = categoryHours('system_design');
-  const aiHrs = categoryHours('applied_ai');
-  const coreCsHrs = categoryHours('core_cs');
-  const revisionHrs = categoryHours('revision');
 
   const handleDelete = async (id: string) => {
     if (confirm('Delete this logged study session?')) {
@@ -206,96 +243,125 @@ export function HoursAnalytics({ sessions, onSessionDeleted, currentWeek }: Hour
         </div>
       </div>
 
-      {/* Weekly Subject Split Breakdown */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 sm:p-5">
-        <h3 className="text-xs font-semibold text-zinc-200 uppercase tracking-wider mb-3">
-          This Week&apos;s Split vs Roadmap Targets (40h/week)
-        </h3>
-        <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
-          <div className="p-2.5 bg-zinc-950 border border-zinc-800/80 rounded-lg">
-            <span className="text-[11px] text-amber-400 font-medium">DSA (Python)</span>
-            <div className="text-base font-bold text-white font-mono mt-0.5">{dsaHrs.toFixed(1)}h</div>
-            <span className="text-[10px] text-zinc-500">Plan: 18h (P1)</span>
-          </div>
-          <div className="p-2.5 bg-zinc-950 border border-zinc-800/80 rounded-lg">
-            <span className="text-[11px] text-blue-400 font-medium">System Design</span>
-            <div className="text-base font-bold text-white font-mono mt-0.5">{sysDesignHrs.toFixed(1)}h</div>
-            <span className="text-[10px] text-zinc-500">Plan: 9h (P1)</span>
-          </div>
-          <div className="p-2.5 bg-zinc-950 border border-zinc-800/80 rounded-lg">
-            <span className="text-[11px] text-emerald-400 font-medium">Applied AI</span>
-            <div className="text-base font-bold text-white font-mono mt-0.5">{aiHrs.toFixed(1)}h</div>
-            <span className="text-[10px] text-zinc-500">Plan: 9h (P1)</span>
-          </div>
-          <div className="p-2.5 bg-zinc-950 border border-zinc-800/80 rounded-lg">
-            <span className="text-[11px] text-cyan-400 font-medium">Core CS</span>
-            <div className="text-base font-bold text-white font-mono mt-0.5">{coreCsHrs.toFixed(1)}h</div>
-            <span className="text-[10px] text-zinc-500">Months 7-10</span>
-          </div>
-          <div className="p-2.5 bg-zinc-950 border border-zinc-800/80 rounded-lg">
-            <span className="text-[11px] text-purple-400 font-medium">Revision / Buffer</span>
-            <div className="text-base font-bold text-white font-mono mt-0.5">{revisionHrs.toFixed(1)}h</div>
-            <span className="text-[10px] text-zinc-500">Plan: 4h</span>
-          </div>
-        </div>
-      </div>
+      {/* Weekly Subject Split Stack (Newest Week on Top) */}
+      <div className="space-y-4">
+        {sortedWeekKeys.map((wkKey) => {
+          const wkSessions = weeklyBucketsMap[wkKey];
+          const isCurrentWeek = wkKey === currentWeekMondayKey;
+          const wkPracticedHrs = wkSessions.reduce((acc, s) => acc + s.duration_minutes, 0) / 60;
+          const wkPct = Math.min(100, Math.round((wkPracticedHrs / weeklyTarget) * 100));
 
-      {/* Recent Sessions Table */}
-      <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 sm:p-5">
-        <h3 className="text-xs font-semibold text-zinc-200 uppercase tracking-wider mb-3 flex items-center justify-between">
-          <span>Recent Logged Sessions</span>
-          <span className="text-zinc-500 font-normal">{sessions.length} total entries</span>
-        </h3>
+          return (
+            <div key={wkKey} className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <div className="flex items-center gap-2">
+                  <h3 className="text-xs font-semibold text-zinc-200 uppercase tracking-wider">
+                    {isCurrentWeek ? `This Week (Wk ${currentWeek})` : 'Past Week'}
+                  </h3>
+                  <span className="text-[11px] text-zinc-400 font-normal">
+                    {formatWeekRange(wkKey)}
+                  </span>
+                  {isCurrentWeek && (
+                    <span className="px-1.5 py-0.5 rounded text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                      Current
+                    </span>
+                  )}
+                </div>
 
-        {sessions.length === 0 ? (
-          <div className="text-center py-8 text-zinc-500 text-xs">
-            No study sessions logged yet. Use the timer above or click &quot;Log Study Session&quot; to add your first block.
-          </div>
-        ) : (
-          <div 
-            className="overflow-x-auto no-scrollbar scrollbar-none"
-            style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-          >
-            <table className="w-full text-left text-xs text-zinc-300">
-              <thead className="text-[11px] uppercase tracking-wider text-zinc-400 border-b border-zinc-800">
-                <tr>
-                  <th className="pb-2 font-medium">Date</th>
-                  <th className="pb-2 font-medium">Track</th>
-                  <th className="pb-2 font-medium">Title / Topic</th>
-                  <th className="pb-2 font-medium text-right">Duration</th>
-                  <th className="pb-2 font-medium text-right">Action</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-zinc-850">
-                {sessions.slice(0, 8).map((s) => (
-                  <tr key={s.id} className="hover:bg-zinc-850/50 transition">
-                    <td className="py-2.5 font-mono text-zinc-400 whitespace-nowrap">{s.session_date}</td>
-                    <td className="py-2.5 whitespace-nowrap">{getCategoryBadge(s.category)}</td>
-                    <td className="py-2.5 font-medium text-zinc-200">
-                      <div>{s.title || 'Study Session'}</div>
-                      {s.notes && <div className="text-[11px] text-zinc-400 line-clamp-1">{s.notes}</div>}
-                    </td>
-                    <td className="py-2.5 font-mono text-right text-zinc-100 whitespace-nowrap">
-                      {s.duration_seconds !== undefined && s.duration_seconds > 0
-                        ? `${Math.floor(s.duration_seconds / 60)}m ${s.duration_seconds % 60}s (${(s.duration_seconds / 3600).toFixed(2)}h)`
-                        : `${s.duration_minutes}m (${(s.duration_minutes / 60).toFixed(1)}h)`}
-                    </td>
-                    <td className="py-2.5 text-right whitespace-nowrap">
-                      <button
-                        onClick={() => handleDelete(s.id)}
-                        className="p-1 rounded text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition"
-                        title="Delete session"
-                      >
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </td>
-                  </tr>
+                <div className="flex items-center gap-3 text-xs">
+                  <div className="flex items-center gap-1.5 font-mono">
+                    <span className={`font-bold ${wkPracticedHrs >= weeklyTarget ? 'text-emerald-400' : 'text-white'}`}>
+                      {wkPracticedHrs.toFixed(1)}h
+                    </span>
+                    <span className="text-zinc-500">/</span>
+                    <span className="text-zinc-300 font-semibold">{weeklyTarget}h</span>
+                    <span className="text-[11px] text-zinc-400">({wkPct}%)</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Weekly Progress Bar */}
+              <div className="w-full bg-zinc-800 rounded-full h-1.5 mb-3.5 overflow-hidden">
+                <div
+                  className={`h-full transition-all duration-300 ${wkPracticedHrs >= weeklyTarget ? 'bg-emerald-500' : 'bg-emerald-600'}`}
+                  style={{ width: `${wkPct}%` }}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5 text-center">
+                {SUBJECT_CARDS.map((card) => (
+                  <div key={card.category} className="p-2.5 bg-zinc-950 border border-zinc-800/80 rounded-lg">
+                    <span className={`text-[11px] ${card.colorClass} font-medium`}>{card.label}</span>
+                    <div className="text-base font-bold text-white font-mono mt-0.5">
+                      {getCategoryHours(wkSessions, card.category).toFixed(1)}h
+                    </div>
+                    <span className="text-[10px] text-zinc-500">{card.planText}</span>
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+              </div>
+            </div>
+          );
+        })}
       </div>
+
+      {/* Recent Sessions Table (hidden for now) */}
+      {false && (
+        <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-4 sm:p-5">
+          <h3 className="text-xs font-semibold text-zinc-200 uppercase tracking-wider mb-3 flex items-center justify-between">
+            <span>Recent Logged Sessions</span>
+            <span className="text-zinc-500 font-normal">{sessions.length} total entries</span>
+          </h3>
+
+          {sessions.length === 0 ? (
+            <div className="text-center py-8 text-zinc-500 text-xs">
+              No study sessions logged yet. Use the timer above or click &quot;Log Study Session&quot; to add your first block.
+            </div>
+          ) : (
+            <div 
+              className="overflow-x-auto no-scrollbar scrollbar-none"
+              style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
+            >
+              <table className="w-full text-left text-xs text-zinc-300">
+                <thead className="text-[11px] uppercase tracking-wider text-zinc-400 border-b border-zinc-800">
+                  <tr>
+                    <th className="pb-2 font-medium">Date</th>
+                    <th className="pb-2 font-medium">Track</th>
+                    <th className="pb-2 font-medium">Title / Topic</th>
+                    <th className="pb-2 font-medium text-right">Duration</th>
+                    <th className="pb-2 font-medium text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-zinc-850">
+                  {sessions.slice(0, 8).map((s) => (
+                    <tr key={s.id} className="hover:bg-zinc-850/50 transition">
+                      <td className="py-2.5 font-mono text-zinc-400 whitespace-nowrap">{s.session_date}</td>
+                      <td className="py-2.5 whitespace-nowrap">{getCategoryBadge(s.category)}</td>
+                      <td className="py-2.5 font-medium text-zinc-200">
+                        <div>{s.title || 'Study Session'}</div>
+                        {s.notes && <div className="text-[11px] text-zinc-400 line-clamp-1">{s.notes}</div>}
+                      </td>
+                      <td className="py-2.5 font-mono text-right text-zinc-100 whitespace-nowrap">
+                        {s.duration_seconds !== undefined && s.duration_seconds > 0
+                          ? `${Math.floor(s.duration_seconds / 60)}m ${s.duration_seconds % 60}s (${(s.duration_seconds / 3600).toFixed(2)}h)`
+                          : `${s.duration_minutes}m (${(s.duration_minutes / 60).toFixed(1)}h)`}
+                      </td>
+                      <td className="py-2.5 text-right whitespace-nowrap">
+                        <button
+                          onClick={() => handleDelete(s.id)}
+                          className="p-1 rounded text-zinc-500 hover:text-red-400 hover:bg-zinc-800 transition"
+                          title="Delete session"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 }

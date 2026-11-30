@@ -131,10 +131,10 @@ export function Navbar({
               {/* Database Status Button */}
               <button
                 onClick={() => setIsModalOpen(true)}
-                className={`flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1 rounded-lg border transition-all shrink-0 ${
+                className={`flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1.5 rounded-lg border transition-all shrink-0 cursor-pointer ${
                   healthStatus === 'connected'
                     ? 'bg-emerald-950/40 border-emerald-700/50 text-emerald-300 hover:bg-emerald-900/50'
-                    : healthStatus === 'permission_denied'
+                    : healthStatus === 'permission_denied' || healthStatus === 'error'
                     ? 'bg-rose-950/40 border-rose-700/60 text-rose-300 hover:bg-rose-900/50'
                     : 'bg-amber-950/40 border-amber-700/50 text-amber-300 hover:bg-amber-900/50'
                 }`}
@@ -143,21 +143,25 @@ export function Navbar({
                     ? 'Supabase database live & sync ready'
                     : healthStatus === 'permission_denied'
                     ? 'Action needed: PostgreSQL permission denied (42501) - Click to fix'
+                    : healthStatus === 'error'
+                    ? 'Supabase connection error - Click to check'
+                    : 'Local storage mode - click to connect Supabase'
+                }
+                aria-label={
+                  healthStatus === 'connected'
+                    ? 'Supabase database live & sync ready'
+                    : healthStatus === 'permission_denied'
+                    ? 'Action needed: PostgreSQL permission denied (42501) - Click to fix'
+                    : healthStatus === 'error'
+                    ? 'Supabase connection error - Click to check'
                     : 'Local storage mode - click to connect Supabase'
                 }
               >
-                <Database className="w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0" />
-                <span className="hidden lg:inline">
-                  {healthStatus === 'connected'
-                    ? 'Supabase Connected'
-                    : healthStatus === 'permission_denied'
-                    ? 'DB Permission Needed'
-                    : 'Local Storage'}
-                </span>
+                <Database className="w-3.5 h-3.5 shrink-0" />
                 {healthStatus === 'connected' ? (
-                  <CheckCircle2 className="w-3 h-3 sm:w-3.5 sm:h-3.5 text-emerald-400 shrink-0" />
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
                 ) : (
-                  <AlertCircle className={`w-3 h-3 sm:w-3.5 sm:h-3.5 shrink-0 ${healthStatus === 'permission_denied' ? 'text-rose-400' : 'text-amber-400'}`} />
+                  <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${healthStatus === 'permission_denied' || healthStatus === 'error' ? 'text-rose-400' : 'text-amber-400'}`} />
                 )}
               </button>
             </div>

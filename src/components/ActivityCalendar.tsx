@@ -250,9 +250,9 @@ export function ActivityCalendar({
                 }`}
                 title={`${dateStr}: ${hours}h practiced`}
               >
-                <span className="leading-none text-[11px]">{dayNum}</span>
+                <span className="leading-none text-[12px]">{dayNum}</span>
                 {minutes > 0 ? (
-                  <span className="text-[8px] font-mono leading-none mt-0.5 opacity-80">
+                  <span className="text-[10px] font-mono leading-none mt-0.5 opacity-80">
                     {hours}h
                   </span>
                 ) : isPast ? (

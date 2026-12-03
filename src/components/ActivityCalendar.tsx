@@ -141,10 +141,12 @@ export function ActivityCalendar({
 
   const getIntensityClass = (minutes: number) => {
     const hours = minutes / 60;
-    if (hours >= 6.5) return 'bg-emerald-500 text-zinc-950 font-semibold';
-    if (hours >= 4) return 'bg-emerald-600/70 text-emerald-100 font-medium';
-    if (hours >= 2) return 'bg-emerald-700/50 text-emerald-200';
-    if (hours > 0) return 'bg-emerald-900/40 text-emerald-300';
+    if (hours >= 6) return 'bg-emerald-400 text-zinc-950 font-bold';
+    if (hours >= 5) return 'bg-emerald-500 text-zinc-950 font-semibold';
+    if (hours >= 4) return 'bg-emerald-700 text-emerald-50 font-medium';
+    if (hours >= 2) return 'bg-emerald-800 text-emerald-200';
+    if (hours >= 1) return 'bg-emerald-900/80 text-emerald-300';
+    if (hours > 0) return 'bg-emerald-950/70 border border-emerald-900/50 text-emerald-400';
     return '';
   };
 
@@ -278,11 +280,13 @@ export function ActivityCalendar({
           <div className="flex items-center gap-1.5 text-[10px] text-zinc-500">
             <span>Less</span>
             <div className="flex items-center gap-1">
-              <span className="w-2.5 h-2.5 rounded bg-zinc-950 border border-zinc-800" />
-              <span className="w-2.5 h-2.5 rounded bg-emerald-900/40" />
-              <span className="w-2.5 h-2.5 rounded bg-emerald-700/50" />
-              <span className="w-2.5 h-2.5 rounded bg-emerald-600/70" />
-              <span className="w-2.5 h-2.5 rounded bg-emerald-500" />
+              <span className="w-2.5 h-2.5 rounded bg-zinc-950 border border-zinc-800" title="0h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-950/70 border border-emerald-900/50" title="< 1h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-900/80" title="1h - 2h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-800" title="2h - 4h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-700" title="4h - 5h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-500" title="5h - 6h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-400" title="6h+" />
             </div>
             <span>More</span>
           </div>

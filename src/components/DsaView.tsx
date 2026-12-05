@@ -10,6 +10,7 @@ import {
 } from '@/lib/neetcode-data';
 import { STRIVER_A2Z_PROBLEMS, STRIVER_A2Z_TOPICS } from '@/lib/striver-a2z-data';
 import { NeetCodeProgressMap } from '@/lib/types';
+import { getSubmenuBadgeClass, getSubmenuTabClass } from '@/lib/ui-styles';
 import { NeetCodeSheetView } from './NeetCodeSheetView';
 
 export type DsaSheetId = 'neetcode150' | 'neetcode250' | 'striver_a2z';
@@ -88,21 +89,11 @@ export function DsaView({
                 key={sheet.id}
                 type="button"
                 onClick={() => setActiveSheet(sheet.id)}
-                className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-                  isActive
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-800/60'
-                }`}
+                className={getSubmenuTabClass(isActive)}
               >
                 <ListChecks className="w-4 h-4" />
                 <span>{sheet.label}</span>
-                <span
-                  className={`text-[10px] px-1.5 py-0.5 rounded-full font-mono border ${
-                    isActive
-                      ? 'bg-indigo-500/20 text-indigo-100 border-indigo-400/30'
-                      : 'bg-zinc-800 text-zinc-300 border-zinc-700'
-                  }`}
-                >
+                <span className={getSubmenuBadgeClass(isActive)}>
                   {solvedCount}/{sheet.problems.length}
                 </span>
               </button>

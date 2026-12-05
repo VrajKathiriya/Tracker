@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ProjectMilestone } from '@/lib/types';
 import { updateProjectMilestone } from '@/lib/storage';
+import { getSubmenuBadgeClass, getSubmenuTabClass } from '@/lib/ui-styles';
 import { ResourcesVault } from './ResourcesVault';
 
 interface ProjectsViewProps {
@@ -137,34 +138,28 @@ export function ProjectsView({ projects, onRefresh }: ProjectsViewProps) {
   return (
     <div className="space-y-6">
       {/* View Switcher: 3 Production Projects vs Roadmap & Resources Vault */}
-      <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => setActiveSubTab('projects')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-              activeSubTab === 'projects'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
-            }`}
+            className={getSubmenuTabClass(activeSubTab === 'projects')}
           >
             <Rocket className="w-4 h-4" />
             <span>The 3 Production AI Projects</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-indigo-500/20 text-indigo-200 border border-indigo-400/30 font-mono">
+            <span className={getSubmenuBadgeClass(activeSubTab === 'projects')}>
               3
             </span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveSubTab('resources')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-              activeSubTab === 'resources'
-                ? 'bg-indigo-600 text-white shadow-sm'
-                : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
-            }`}
+            className={getSubmenuTabClass(activeSubTab === 'resources')}
           >
             <BookOpen className="w-4 h-4" />
             <span>Phase-Wise Roadmap &amp; Resources</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-300 font-mono">
+            <span className={getSubmenuBadgeClass(activeSubTab === 'resources')}>
               10 Steps
             </span>
           </button>

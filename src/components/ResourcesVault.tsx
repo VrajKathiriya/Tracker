@@ -22,6 +22,7 @@ import {
   APPLIED_AI_RESOURCES,
   ROADMAP_LEARNING_TRACKS
 } from '@/lib/resources-data';
+import { getSubmenuTabClass } from '@/lib/ui-styles';
 
 interface ResourcesVaultProps {
   category: ResourceCategory;
@@ -209,12 +210,9 @@ export function ResourcesVault({ category }: ResourcesVaultProps) {
             return (
               <button
                 key={String(tab.id)}
+                type="button"
                 onClick={() => setSelectedPhase(tab.id as number | 'all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium transition cursor-pointer ${
-                  isActive
-                    ? 'bg-indigo-600 text-white shadow-sm'
-                    : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
-                }`}
+                className={getSubmenuTabClass(isActive)}
               >
                 {tab.label}
               </button>

@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { SystemDesignLog, DesignType } from '@/lib/types';
 import { saveSystemDesignLog } from '@/lib/storage';
+import { getSubmenuBadgeClass, getSubmenuTabClass } from '@/lib/ui-styles';
 import { ResourcesVault } from './ResourcesVault';
 
 interface SystemDesignViewProps {
@@ -97,42 +98,37 @@ export function SystemDesignView({ logs, onRefresh }: SystemDesignViewProps) {
   return (
     <div className="space-y-6">
       {/* View Switcher: Resources & Roadmap vs Practice Log */}
-      <div className="flex items-center justify-between border-b border-zinc-800 pb-3">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
+        <div className="flex flex-wrap items-center gap-2">
           <button
+            type="button"
             onClick={() => setActiveSubTab('resources')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-              activeSubTab === 'resources'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
-            }`}
+            className={getSubmenuTabClass(activeSubTab === 'resources')}
           >
             <BookOpen className="w-4 h-4" />
             <span>Phase-Wise Roadmap &amp; Resources</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-blue-500/20 text-blue-200 border border-blue-400/30 font-mono">
+            <span className={getSubmenuBadgeClass(activeSubTab === 'resources')}>
               9 Steps
             </span>
           </button>
 
           <button
+            type="button"
             onClick={() => setActiveSubTab('practice')}
-            className={`flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-semibold transition cursor-pointer ${
-              activeSubTab === 'practice'
-                ? 'bg-blue-600 text-white shadow-sm'
-                : 'bg-zinc-900 border border-zinc-800 text-zinc-400 hover:text-zinc-200 hover:bg-zinc-850'
-            }`}
+            className={getSubmenuTabClass(activeSubTab === 'practice')}
           >
             <Layers className="w-4 h-4" />
             <span>Design Practice Log &amp; Checklists</span>
-            <span className="text-[10px] px-1.5 py-0.2 rounded-full bg-zinc-800 text-zinc-300 font-mono">
+            <span className={getSubmenuBadgeClass(activeSubTab === 'practice')}>
               {logs.length}
             </span>
           </button>
         </div>
 
         <button
+          type="button"
           onClick={() => setIsModalOpen(true)}
-          className="flex items-center gap-2 px-3.5 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white font-medium text-xs transition shrink-0"
+          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 border border-zinc-700 text-white font-medium text-xs transition shrink-0 cursor-pointer"
         >
           <Plus className="w-3.5 h-3.5" /> Log Session
         </button>

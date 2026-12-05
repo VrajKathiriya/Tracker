@@ -11,7 +11,7 @@ import {
 } from './types';
 import { INITIAL_GATES, INITIAL_PROJECTS } from './roadmap-data';
 import {
-  NEETCODE_150_PROBLEMS,
+  NEETCODE_250_PROBLEMS,
   NeetCodeProblem,
   getLeetCodeUrl,
   getNeetCodeRowId,
@@ -163,17 +163,17 @@ export async function deleteStudySession(id: string): Promise<void> {
 }
 
 // -------------------------------------------------------------
-// 2. NEETCODE 150 CHECKLIST PROGRESS (Backed by problems_log + local cache)
+// 2. NEETCODE CHECKLIST PROGRESS (150 & 250 shared, backed by problems_log + local cache)
 // -------------------------------------------------------------
-const neetCodeSlugSet = new Set<string>(NEETCODE_150_PROBLEMS.map((p) => p.id));
+const neetCodeSlugSet = new Set<string>(NEETCODE_250_PROBLEMS.map((p) => p.id));
 const neetCodeIdByRowId = new Map<string, string>(
-  NEETCODE_150_PROBLEMS.map((p) => [getNeetCodeRowId(p.lcNumber), p.id])
+  NEETCODE_250_PROBLEMS.map((p) => [getNeetCodeRowId(p.lcNumber), p.id])
 );
 const neetCodeRowIdBySlug = new Map<string, string>(
-  NEETCODE_150_PROBLEMS.map((p) => [p.id, getNeetCodeRowId(p.lcNumber)])
+  NEETCODE_250_PROBLEMS.map((p) => [p.id, getNeetCodeRowId(p.lcNumber)])
 );
 const neetCodeIdByTitle = new Map<string, string>(
-  NEETCODE_150_PROBLEMS.map((p) => [p.title.toLowerCase(), p.id])
+  NEETCODE_250_PROBLEMS.map((p) => [p.title.toLowerCase(), p.id])
 );
 const legacyRowIdsByProblem = new Map<string, string[]>();
 const pendingNeetCodeOps = new Map<string, Promise<void>>();

@@ -2,23 +2,32 @@
 
 import React, { useMemo, useState } from 'react';
 import { ListChecks } from 'lucide-react';
-import { NEETCODE_150_PROBLEMS, NeetCodeProblem } from '@/lib/neetcode-data';
+import {
+  NEETCODE_150_PROBLEMS,
+  NEETCODE_250_PROBLEMS,
+  NeetCodeProblem,
+} from '@/lib/neetcode-data';
 import { NeetCodeProgressMap } from '@/lib/types';
-import { NeetCode150View } from './NeetCode150View';
+import { NeetCodeSheetView } from './NeetCodeSheetView';
 
-export type DsaSheetId = 'neetcode150';
+export type DsaSheetId = 'neetcode150' | 'neetcode250';
 
 interface DsaSheetConfig {
   id: DsaSheetId;
   label: string;
-  totalCount: number;
+  problems: NeetCodeProblem[];
 }
 
 const DSA_SHEETS: DsaSheetConfig[] = [
   {
     id: 'neetcode150',
     label: 'NeetCode 150',
-    totalCount: NEETCODE_150_PROBLEMS.length,
+    problems: NEETCODE_150_PROBLEMS,
+  },
+  {
+    id: 'neetcode250',
+    label: 'NeetCode 250',
+    problems: NEETCODE_250_PROBLEMS,
   },
 ];
 
@@ -37,19 +46,30 @@ export function DsaView({
 }: DsaViewProps) {
   const [activeSheet, setActiveSheet] = useState<DsaSheetId>('neetcode150');
 
-  const neetCodeSolvedCount = useMemo(
-    () => NEETCODE_150_PROBLEMS.filter((p) => Boolean(neetCodeProgress[p.id]?.solved)).length,
-    [neetCodeProgress]
-  );
+  const solvedCounts = useMemo(() => {
+    const counts: Record<DsaSheetId, number> = {
+      neetcode150: 0,
+      neetcode250: 0,
+    };
+    for (const sheet of DSA_SHEETS) {
+      counts[sheet.id] = sheet.problems.filter((p) =>
+        Boolean(neetCodeProgress[p.id]?.solved)
+      ).length;
+    }
+    return counts;
+  }, [neetCodeProgress]);
+
+  const currentSheet =
+    DSA_SHEETS.find((sheet) => sheet.id === activeSheet) ?? DSA_SHEETS[0];
 
   return (
     <div className="space-y-6">
-      {/* DSA Sheet Switcher Bar (extensible for adding future sheets) */}
+      {/* DSA Sheet Switcher Bar (shared progress across overlapping questions) */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           {DSA_SHEETS.map((sheet) => {
             const isActive = activeSheet === sheet.id;
-            const solvedCount = sheet.id === 'neetcode150' ? neetCodeSolvedCount : 0;
+            const solvedCount = solvedCounts[sheet.id];
 
             return (
               <button
@@ -71,7 +91,7 @@ export function DsaView({
                       : 'bg-zinc-800 text-zinc-300 border-zinc-700'
                   }`}
                 >
-                  {solvedCount}/{sheet.totalCount}
+                  {solvedCount}/{sheet.problems.length}
                 </span>
               </button>
             );
@@ -79,14 +99,15 @@ export function DsaView({
         </div>
       </div>
 
-      {activeSheet === 'neetcode150' && (
-        <NeetCode150View
-          progressMap={neetCodeProgress}
-          onToggleSolved={onToggleNeetCodeSolved}
-          onToggleRevised={onToggleNeetCodeRevised}
-          onSaveNote={onSaveNeetCodeNote}
-        />
-      )}
+      <NeetCodeSheetView
+        key={currentSheet.id}
+        sheetTitle={currentSheet.label}
+        problems={currentSheet.problems}
+        progressMap={neetCodeProgress}
+        onToggleSolved={onToggleNeetCodeSolved}
+        onToggleRevised={onToggleNeetCodeRevised}
+        onSaveNote={onSaveNeetCodeNote}
+      />
     </div>
   );
 }

@@ -436,7 +436,7 @@ export function ActiveTimer({ sessions, onSessionLogged, onNavigateTab }: Active
                 onClick={() => onNavigateTab('dsa')}
                 className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-amber-400 transition cursor-pointer"
               >
-                <span>🔥 Open DSA Sheets &amp; NeetCode 150</span>
+                <span>🔥 Open DSA Sheets (NeetCode 150 &amp; 250)</span>
                 <span>&rarr;</span>
               </button>
             )}

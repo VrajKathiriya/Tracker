@@ -16,7 +16,6 @@ import {
   X,
 } from 'lucide-react';
 import {
-  NEETCODE_150_PROBLEMS,
   NEETCODE_TOPICS,
   NeetCodeProblem,
   NeetCodeTopic,
@@ -24,7 +23,9 @@ import {
 } from '@/lib/neetcode-data';
 import { NeetCodeProgressMap, ProblemDifficulty } from '@/lib/types';
 
-interface NeetCode150ViewProps {
+interface NeetCodeSheetViewProps {
+  sheetTitle: string;
+  problems: NeetCodeProblem[];
   progressMap: NeetCodeProgressMap;
   onToggleSolved: (problem: NeetCodeProblem) => void;
   onToggleRevised: (problem: NeetCodeProblem) => void;
@@ -89,12 +90,14 @@ const ARC_SEGMENTS: ArcSegment[] = [
   },
 ];
 
-export function NeetCode150View({
+export function NeetCodeSheetView({
+  sheetTitle,
+  problems,
   progressMap,
   onToggleSolved,
   onToggleRevised,
   onSaveNote,
-}: NeetCode150ViewProps) {
+}: NeetCodeSheetViewProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDifficulty, setFilterDifficulty] = useState<'ALL' | ProblemDifficulty>('ALL');
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('ALL');
@@ -119,7 +122,7 @@ export function NeetCode150View({
     let needsRevision = 0;
     let totalWithNotes = 0;
 
-    for (const p of NEETCODE_150_PROBLEMS) {
+    for (const p of problems) {
       const state = progressMap[p.id];
       const isSolved = Boolean(state?.solved);
       const isRevised = Boolean(state?.revised);
@@ -148,8 +151,10 @@ export function NeetCode150View({
       }
     }
 
+    const activeTopics = NEETCODE_TOPICS.filter((t) => topicCounts[t].total > 0);
+
     return {
-      total: NEETCODE_150_PROBLEMS.length,
+      total: problems.length,
       totalSolved,
       totalRevised,
       needsRevision,
@@ -158,17 +163,18 @@ export function NeetCode150View({
       solvedByDiff,
       revisedByDiff,
       topicCounts,
+      activeTopics,
     };
-  }, [progressMap]);
+  }, [problems, progressMap]);
 
   const filteredByTopic = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const groups: { topic: NeetCodeTopic; index: number; items: NeetCodeProblem[] }[] = [];
 
-    NEETCODE_TOPICS.forEach((topic, idx) => {
+    stats.activeTopics.forEach((topic, idx) => {
       if (filterTopic !== 'ALL' && filterTopic !== topic) return;
 
-      const items = NEETCODE_150_PROBLEMS.filter((p) => {
+      const items = problems.filter((p) => {
         if (p.topic !== topic) return false;
         if (filterDifficulty !== 'ALL' && p.difficulty !== filterDifficulty) return false;
 
@@ -203,7 +209,7 @@ export function NeetCode150View({
     });
 
     return groups;
-  }, [searchQuery, filterDifficulty, filterStatus, filterTopic, progressMap]);
+  }, [problems, stats.activeTopics, searchQuery, filterDifficulty, filterStatus, filterTopic, progressMap]);
 
   const autoExpandForSearchOrTopic = searchQuery.trim() !== '' || filterTopic !== 'ALL';
 
@@ -293,11 +299,11 @@ export function NeetCode150View({
     <div className="space-y-6">
       {/* Top Row: Segmented Progress Card (Screenshot Style) + Revision & Controls Card */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
-        {/* Left: NeetCode 150 Segmented Arc Progress Card */}
+        {/* Left: Segmented Arc Progress Card */}
         <div className="lg:col-span-5 bg-zinc-900 border border-zinc-800 rounded-xl p-5 flex flex-col justify-between">
           <div className="flex items-center gap-2 mb-3">
             <BarChart2 className="w-4 h-4 text-amber-400" />
-            <h2 className="text-sm font-semibold text-white">NeetCode 150</h2>
+            <h2 className="text-sm font-semibold text-white">{sheetTitle}</h2>
           </div>
 
           <div className="flex items-center justify-between gap-4 my-auto">
@@ -485,8 +491,8 @@ export function NeetCode150View({
                 onChange={(e) => setFilterTopic(e.target.value as 'ALL' | NeetCodeTopic)}
                 className="bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500 cursor-pointer"
               >
-                <option value="ALL">All Topics (18)</option>
-                {NEETCODE_TOPICS.map((t) => {
+                <option value="ALL">All Topics ({stats.activeTopics.length})</option>
+                {stats.activeTopics.map((t) => {
                   const counts = stats.topicCounts[t];
                   return (
                     <option key={t} value={t}>
@@ -526,7 +532,7 @@ export function NeetCode150View({
       {/* Topic Groups (Collapsed All By Default) */}
       {filteredByTopic.length === 0 ? (
         <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-10 text-center space-y-2">
-          <p className="text-xs text-zinc-400">No NeetCode 150 questions match your current filters.</p>
+          <p className="text-xs text-zinc-400">No {sheetTitle} questions match your current filters.</p>
           <button
             type="button"
             onClick={resetFilters}

@@ -26,12 +26,16 @@ export type NeetCodeTopic = (typeof NEETCODE_TOPICS)[number];
 export interface NeetCodeProblem {
   id: string;
   number: number; // 1..N canonical sequence within the active sheet
-  lcNumber: number; // LeetCode problem number
+  lcNumber?: number; // LeetCode problem number when available
   title: string;
-  topic: NeetCodeTopic;
+  topic: string;
+  subtopic?: string;
   difficulty: ProblemDifficulty;
   slug: string;
+  url?: string;
+  rowUuid?: string;
   isPremium?: boolean;
+  isLearning?: boolean;
 }
 
 type ProblemTuple = [

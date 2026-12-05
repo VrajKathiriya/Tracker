@@ -16,6 +16,11 @@ import {
   getLeetCodeUrl,
   getNeetCodeRowId,
 } from './neetcode-data';
+import {
+  LEGACY_STRIVER_ID_TO_CANONICAL,
+  LEGACY_STRIVER_ROW_UUID_TO_CANONICAL,
+  STRIVER_A2Z_PROBLEMS,
+} from './striver-a2z-data';
 
 const LOCAL_STORAGE_KEYS = {
   SESSIONS: 'roadmap_sessions',
@@ -163,14 +168,28 @@ export async function deleteStudySession(id: string): Promise<void> {
 }
 
 // -------------------------------------------------------------
-// 2. NEETCODE CHECKLIST PROGRESS (150 & 250 shared, backed by problems_log + local cache)
+// 2. DSA CHECKLIST PROGRESS (NeetCode 150/250 shared + Striver A2Z, backed by problems_log)
 // -------------------------------------------------------------
-const neetCodeSlugSet = new Set<string>(NEETCODE_250_PROBLEMS.map((p) => p.id));
-const neetCodeIdByRowId = new Map<string, string>(
-  NEETCODE_250_PROBLEMS.map((p) => [getNeetCodeRowId(p.lcNumber), p.id])
+const ALL_DSA_PROBLEMS: NeetCodeProblem[] = [
+  ...NEETCODE_250_PROBLEMS,
+  ...STRIVER_A2Z_PROBLEMS,
+];
+
+function resolveProblemRowUuid(problem: NeetCodeProblem): string {
+  if (problem.rowUuid) return problem.rowUuid;
+  return getNeetCodeRowId(problem.lcNumber ?? problem.number);
+}
+
+function resolveProblemUrl(problem: NeetCodeProblem): string {
+  return problem.url ?? getLeetCodeUrl(problem.slug);
+}
+
+const allDsaIdSet = new Set<string>(ALL_DSA_PROBLEMS.map((p) => p.id));
+const dsaIdByRowId = new Map<string, string>(
+  ALL_DSA_PROBLEMS.map((p) => [resolveProblemRowUuid(p), p.id])
 );
-const neetCodeRowIdBySlug = new Map<string, string>(
-  NEETCODE_250_PROBLEMS.map((p) => [p.id, getNeetCodeRowId(p.lcNumber)])
+const dsaRowIdByProblemId = new Map<string, string>(
+  ALL_DSA_PROBLEMS.map((p) => [p.id, resolveProblemRowUuid(p)])
 );
 const neetCodeIdByTitle = new Map<string, string>(
   NEETCODE_250_PROBLEMS.map((p) => [p.title.toLowerCase(), p.id])
@@ -178,10 +197,42 @@ const neetCodeIdByTitle = new Map<string, string>(
 const legacyRowIdsByProblem = new Map<string, string[]>();
 const pendingNeetCodeOps = new Map<string, Promise<void>>();
 
+function mergeProgressEntry(
+  target: NeetCodeProgressMap,
+  id: string,
+  entry: NeetCodeProblemProgress
+): void {
+  const prev = target[id];
+  if (!prev) {
+    target[id] = entry;
+    return;
+  }
+  const solved = prev.solved || entry.solved;
+  const revised = prev.revised || entry.revised;
+  const note = prev.note || entry.note;
+  target[id] = {
+    solved,
+    ...(solved ? { solvedDate: prev.solvedDate || entry.solvedDate } : {}),
+    revised,
+    ...(revised ? { revisedDate: prev.revisedDate || entry.revisedDate } : {}),
+    ...(note ? { note } : {}),
+  };
+}
+
 function readLocalNeetCodeProgress(): NeetCodeProgressMap {
   const v2 = getLocal<NeetCodeProgressMap | null>(LOCAL_STORAGE_KEYS.NEETCODE_150_V2, null);
   if (v2 && typeof v2 === 'object') {
-    return v2;
+    const normalized: NeetCodeProgressMap = {};
+    let migratedAny = false;
+    for (const [id, entry] of Object.entries(v2)) {
+      const canonicalId = LEGACY_STRIVER_ID_TO_CANONICAL[id] ?? id;
+      if (canonicalId !== id) migratedAny = true;
+      mergeProgressEntry(normalized, canonicalId, entry);
+    }
+    if (migratedAny) {
+      writeLocalNeetCodeProgress(normalized);
+    }
+    return normalized;
   }
 
   // Migrate legacy string-only map if present
@@ -189,7 +240,8 @@ function readLocalNeetCodeProgress(): NeetCodeProgressMap {
   const migrated: NeetCodeProgressMap = {};
   for (const [id, date] of Object.entries(legacy)) {
     if (date) {
-      migrated[id] = { solved: true, solvedDate: date, revised: false };
+      const canonicalId = LEGACY_STRIVER_ID_TO_CANONICAL[id] ?? id;
+      migrated[canonicalId] = { solved: true, solvedDate: date, revised: false };
     }
   }
   return migrated;
@@ -199,21 +251,24 @@ function writeLocalNeetCodeProgress(map: NeetCodeProgressMap): void {
   setLocal(LOCAL_STORAGE_KEYS.NEETCODE_150_V2, map);
 }
 
-function encodeNeetCodeNotes(slug: string, note?: string): string {
+function encodeDsaNotes(problem: NeetCodeProblem, note?: string): string {
+  const prefix = problem.rowUuid ? `dsa:${problem.id}` : `neetcode150:${problem.id}`;
   const trimmed = note?.trim();
-  return trimmed ? `neetcode150:${slug}\n${trimmed}` : `neetcode150:${slug}`;
+  return trimmed ? `${prefix}\n${trimmed}` : prefix;
 }
 
-function parseNeetCodeNotes(raw?: string | null): { markerId?: string; note?: string } {
+function parseDsaNotes(raw?: string | null): { markerId?: string; note?: string } {
   if (!raw) return {};
-  if (raw.startsWith('neetcode150:')) {
-    const newlineIdx = raw.indexOf('\n');
-    if (newlineIdx === -1) {
-      return { markerId: raw.slice('neetcode150:'.length) };
+  for (const prefix of ['neetcode150:', 'dsa:']) {
+    if (raw.startsWith(prefix)) {
+      const newlineIdx = raw.indexOf('\n');
+      if (newlineIdx === -1) {
+        return { markerId: raw.slice(prefix.length) };
+      }
+      const markerId = raw.slice(prefix.length, newlineIdx);
+      const note = raw.slice(newlineIdx + 1).trim();
+      return { markerId, ...(note ? { note } : {}) };
     }
-    const markerId = raw.slice('neetcode150:'.length, newlineIdx);
-    const note = raw.slice(newlineIdx + 1).trim();
-    return { markerId, ...(note ? { note } : {}) };
   }
   const trimmed = raw.trim();
   return trimmed ? { note: trimmed } : {};
@@ -240,26 +295,30 @@ export async function fetchNeetCodeProgress(): Promise<NeetCodeProgressMap> {
           mistake_notes?: string | null;
           reviewed_7d?: boolean;
         }>) {
-          const { markerId, note } = parseNeetCodeNotes(row.mistake_notes);
-          // Prioritize slug marker & title before row UUID so reordered lists never mis-map older rows
+          const { markerId, note } = parseDsaNotes(row.mistake_notes);
+          const resolvedMarker = markerId
+            ? LEGACY_STRIVER_ID_TO_CANONICAL[markerId] ?? markerId
+            : undefined;
+          // Match explicit marker or deterministic row UUID before legacy title fallback
           const problemId =
-            (markerId && neetCodeSlugSet.has(markerId) ? markerId : undefined) ||
-            (row.title ? neetCodeIdByTitle.get(row.title.toLowerCase()) : undefined) ||
-            neetCodeIdByRowId.get(row.id);
+            (resolvedMarker && allDsaIdSet.has(resolvedMarker) ? resolvedMarker : undefined) ||
+            LEGACY_STRIVER_ROW_UUID_TO_CANONICAL[row.id] ||
+            dsaIdByRowId.get(row.id) ||
+            (row.title ? neetCodeIdByTitle.get(row.title.toLowerCase()) : undefined);
 
           if (problemId) {
             const isSolved = row.solve_status !== 'failed';
             const isRevised = Boolean(row.reviewed_7d);
             if (isSolved || isRevised || note) {
-              progressMap[problemId] = {
+              mergeProgressEntry(progressMap, problemId, {
                 solved: isSolved,
                 ...(isSolved ? { solvedDate: row.solved_date || fallbackDate } : {}),
                 revised: isRevised,
                 ...(isRevised ? { revisedDate: row.solved_date || fallbackDate } : {}),
                 ...(note ? { note } : {}),
-              };
+              });
             }
-            const canonicalRowId = neetCodeRowIdBySlug.get(problemId);
+            const canonicalRowId = dsaRowIdByProblemId.get(problemId);
             if (row.id !== canonicalRowId) {
               const existing = legacyRowIdsByProblem.get(problemId) ?? [];
               existing.push(row.id);
@@ -289,7 +348,7 @@ async function persistNeetCodeProgress(
   const supabase = getSupabaseClient();
   if (!supabase) return;
 
-  const rowId = getNeetCodeRowId(problem.lcNumber);
+  const rowId = resolveProblemRowUuid(problem);
   const legacyIds = legacyRowIdsByProblem.get(problem.id) ?? [];
   const today = new Date().toISOString().split('T')[0];
   const hasNote = Boolean(nextState.note?.trim());
@@ -302,12 +361,12 @@ async function persistNeetCodeProgress(
             id: rowId,
             solved_date: nextState.solvedDate || nextState.revisedDate || today,
             title: problem.title,
-            url: getLeetCodeUrl(problem.slug),
+            url: resolveProblemUrl(problem),
             difficulty: problem.difficulty,
             topic: problem.topic,
             solve_status: nextState.solved ? 'clean_solve' : 'failed',
             reviewed_7d: nextState.revised,
-            mistake_notes: encodeNeetCodeNotes(problem.id, nextState.note),
+            mistake_notes: encodeDsaNotes(problem, nextState.note),
           },
         ],
         { onConflict: 'id' }

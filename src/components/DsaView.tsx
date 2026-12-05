@@ -5,17 +5,20 @@ import { ListChecks } from 'lucide-react';
 import {
   NEETCODE_150_PROBLEMS,
   NEETCODE_250_PROBLEMS,
+  NEETCODE_TOPICS,
   NeetCodeProblem,
 } from '@/lib/neetcode-data';
+import { STRIVER_A2Z_PROBLEMS, STRIVER_A2Z_TOPICS } from '@/lib/striver-a2z-data';
 import { NeetCodeProgressMap } from '@/lib/types';
 import { NeetCodeSheetView } from './NeetCodeSheetView';
 
-export type DsaSheetId = 'neetcode150' | 'neetcode250';
+export type DsaSheetId = 'neetcode150' | 'neetcode250' | 'striver_a2z';
 
 interface DsaSheetConfig {
   id: DsaSheetId;
   label: string;
   problems: NeetCodeProblem[];
+  topics: readonly string[];
 }
 
 const DSA_SHEETS: DsaSheetConfig[] = [
@@ -23,11 +26,19 @@ const DSA_SHEETS: DsaSheetConfig[] = [
     id: 'neetcode150',
     label: 'NeetCode 150',
     problems: NEETCODE_150_PROBLEMS,
+    topics: NEETCODE_TOPICS,
   },
   {
     id: 'neetcode250',
     label: 'NeetCode 250',
     problems: NEETCODE_250_PROBLEMS,
+    topics: NEETCODE_TOPICS,
+  },
+  {
+    id: 'striver_a2z',
+    label: "Striver's A2Z DSA",
+    problems: STRIVER_A2Z_PROBLEMS,
+    topics: STRIVER_A2Z_TOPICS,
   },
 ];
 
@@ -50,6 +61,7 @@ export function DsaView({
     const counts: Record<DsaSheetId, number> = {
       neetcode150: 0,
       neetcode250: 0,
+      striver_a2z: 0,
     };
     for (const sheet of DSA_SHEETS) {
       counts[sheet.id] = sheet.problems.filter((p) =>
@@ -64,7 +76,7 @@ export function DsaView({
 
   return (
     <div className="space-y-6">
-      {/* DSA Sheet Switcher Bar (shared progress across overlapping questions) */}
+      {/* DSA Sheet Switcher Bar */}
       <div className="flex flex-wrap items-center justify-between gap-3 border-b border-zinc-800 pb-3">
         <div className="flex flex-wrap items-center gap-2">
           {DSA_SHEETS.map((sheet) => {
@@ -103,6 +115,7 @@ export function DsaView({
         key={currentSheet.id}
         sheetTitle={currentSheet.label}
         problems={currentSheet.problems}
+        topics={currentSheet.topics}
         progressMap={neetCodeProgress}
         onToggleSolved={onToggleNeetCodeSolved}
         onToggleRevised={onToggleNeetCodeRevised}

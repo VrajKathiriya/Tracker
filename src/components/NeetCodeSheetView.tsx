@@ -16,9 +16,7 @@ import {
   X,
 } from 'lucide-react';
 import {
-  NEETCODE_TOPICS,
   NeetCodeProblem,
-  NeetCodeTopic,
   getLeetCodeUrl,
 } from '@/lib/neetcode-data';
 import { NeetCodeProgressMap, ProblemDifficulty } from '@/lib/types';
@@ -26,6 +24,7 @@ import { NeetCodeProgressMap, ProblemDifficulty } from '@/lib/types';
 interface NeetCodeSheetViewProps {
   sheetTitle: string;
   problems: NeetCodeProblem[];
+  topics: readonly string[];
   progressMap: NeetCodeProgressMap;
   onToggleSolved: (problem: NeetCodeProblem) => void;
   onToggleRevised: (problem: NeetCodeProblem) => void;
@@ -93,6 +92,7 @@ const ARC_SEGMENTS: ArcSegment[] = [
 export function NeetCodeSheetView({
   sheetTitle,
   problems,
+  topics,
   progressMap,
   onToggleSolved,
   onToggleRevised,
@@ -101,7 +101,7 @@ export function NeetCodeSheetView({
   const [searchQuery, setSearchQuery] = useState('');
   const [filterDifficulty, setFilterDifficulty] = useState<'ALL' | ProblemDifficulty>('ALL');
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('ALL');
-  const [filterTopic, setFilterTopic] = useState<'ALL' | NeetCodeTopic>('ALL');
+  const [filterTopic, setFilterTopic] = useState<string>('ALL');
   // Collapsed all by default: track explicitly expanded topic names
   const [expandedTopics, setExpandedTopics] = useState<Record<string, boolean>>({});
   const [editingNoteId, setEditingNoteId] = useState<string | null>(null);
@@ -113,7 +113,7 @@ export function NeetCodeSheetView({
     const revisedByDiff: Record<ProblemDifficulty, number> = { Easy: 0, Medium: 0, Hard: 0 };
     const topicCounts: Record<string, { total: number; solved: number; revised: number }> = {};
 
-    for (const topic of NEETCODE_TOPICS) {
+    for (const topic of topics) {
       topicCounts[topic] = { total: 0, solved: 0, revised: 0 };
     }
 
@@ -129,6 +129,9 @@ export function NeetCodeSheetView({
       const hasNote = Boolean(state?.note?.trim());
 
       totals[p.difficulty] += 1;
+      if (!topicCounts[p.topic]) {
+        topicCounts[p.topic] = { total: 0, solved: 0, revised: 0 };
+      }
       topicCounts[p.topic].total += 1;
 
       if (hasNote) {
@@ -151,7 +154,7 @@ export function NeetCodeSheetView({
       }
     }
 
-    const activeTopics = NEETCODE_TOPICS.filter((t) => topicCounts[t].total > 0);
+    const activeTopics = topics.filter((t) => topicCounts[t]?.total > 0);
 
     return {
       total: problems.length,
@@ -165,11 +168,11 @@ export function NeetCodeSheetView({
       topicCounts,
       activeTopics,
     };
-  }, [problems, progressMap]);
+  }, [problems, topics, progressMap]);
 
   const filteredByTopic = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
-    const groups: { topic: NeetCodeTopic; index: number; items: NeetCodeProblem[] }[] = [];
+    const groups: { topic: string; index: number; items: NeetCodeProblem[] }[] = [];
 
     stats.activeTopics.forEach((topic, idx) => {
       if (filterTopic !== 'ALL' && filterTopic !== topic) return;
@@ -192,10 +195,18 @@ export function NeetCodeSheetView({
         if (q) {
           const matchesTitle = p.title.toLowerCase().includes(q);
           const matchesTopic = p.topic.toLowerCase().includes(q);
+          const matchesSubtopic = Boolean(p.subtopic && p.subtopic.toLowerCase().includes(q));
           const matchesNote = Boolean(state?.note && state.note.toLowerCase().includes(q));
-          const matchesLc = String(p.lcNumber).includes(q);
+          const matchesLc = p.lcNumber !== undefined && String(p.lcNumber).includes(q);
           const matchesOrder = String(p.number) === q;
-          if (!matchesTitle && !matchesTopic && !matchesNote && !matchesLc && !matchesOrder) {
+          if (
+            !matchesTitle &&
+            !matchesTopic &&
+            !matchesSubtopic &&
+            !matchesNote &&
+            !matchesLc &&
+            !matchesOrder
+          ) {
             return false;
           }
         }
@@ -488,7 +499,7 @@ export function NeetCodeSheetView({
 
               <select
                 value={filterTopic}
-                onChange={(e) => setFilterTopic(e.target.value as 'ALL' | NeetCodeTopic)}
+                onChange={(e) => setFilterTopic(e.target.value)}
                 className="bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500 cursor-pointer"
               >
                 <option value="ALL">All Topics ({stats.activeTopics.length})</option>
@@ -634,13 +645,21 @@ export function NeetCodeSheetView({
                         const hasNote = Boolean(savedNote);
                         const isEditingNote = editingNoteId === problem.id;
                         const isLastRow = rowIdx === items.length - 1;
-                        const lcUrl = getLeetCodeUrl(problem.slug);
+                        const prevSubtopic = rowIdx > 0 ? items[rowIdx - 1].subtopic : undefined;
+                        const showSubtopicHeader =
+                          Boolean(problem.subtopic) && problem.subtopic !== prevSubtopic;
+                        const itemUrl = problem.url ?? getLeetCodeUrl(problem.slug);
 
                         return (
                           <div
                             key={problem.id}
                             className={`${isLastRow && !isEditingNote ? 'rounded-b-xl' : ''}`}
                           >
+                            {showSubtopicHeader && (
+                              <div className="px-4 sm:px-5 py-1.5 bg-zinc-900/80 border-b border-zinc-800/70 text-[11px] font-semibold text-indigo-300/90 flex items-center justify-between">
+                                <span>{problem.subtopic}</span>
+                              </div>
+                            )}
                             <div
                               className={`flex items-center justify-between gap-3 px-4 sm:px-5 py-2.5 transition-colors ${
                                 isSolved
@@ -648,7 +667,7 @@ export function NeetCodeSheetView({
                                   : 'hover:bg-zinc-900/70'
                               } ${isLastRow && !isEditingNote ? 'rounded-b-xl' : ''}`}
                             >
-                              {/* Front: Solved Checkbox + # + Title (opens LeetCode) */}
+                              {/* Front: Solved Checkbox + # + Title (opens LeetCode / TUF) */}
                               <div className="flex items-center gap-3 min-w-0 flex-1">
                                 <label
                                   className="flex items-center justify-center w-5 h-5 cursor-pointer shrink-0"
@@ -672,12 +691,12 @@ export function NeetCodeSheetView({
                                   </span>
                                 </label>
 
-                                <span className="text-[11px] font-mono text-zinc-500 w-7 shrink-0">
+                                <span className="text-[11px] font-mono text-zinc-500 w-8 shrink-0">
                                   {String(problem.number).padStart(3, '0')}
                                 </span>
 
                                 <a
-                                  href={lcUrl}
+                                  href={itemUrl}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className={`group/link text-xs sm:text-sm font-medium truncate transition-colors flex items-center gap-1.5 cursor-pointer ${
@@ -685,14 +704,25 @@ export function NeetCodeSheetView({
                                       ? 'text-zinc-400 line-through decoration-zinc-600 hover:text-zinc-200'
                                       : 'text-zinc-100 hover:text-indigo-300'
                                   }`}
-                                  title={`Open ${problem.title} on LeetCode`}
+                                  title={`Open ${problem.title}`}
                                 >
                                   <span className="truncate">{problem.title}</span>
-                                  <span className="text-[10px] font-mono text-zinc-600 shrink-0 hidden md:inline">
-                                    #{problem.lcNumber}
-                                  </span>
+                                  {problem.lcNumber !== undefined && (
+                                    <span className="text-[10px] font-mono text-zinc-600 shrink-0 hidden md:inline">
+                                      #{problem.lcNumber}
+                                    </span>
+                                  )}
                                   <ExternalLink className="w-3 h-3 opacity-0 group-hover/link:opacity-100 text-indigo-400 transition-opacity shrink-0" />
                                 </a>
+
+                                {problem.isLearning && (
+                                  <span
+                                    className="inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-medium bg-cyan-500/10 text-cyan-300 border border-cyan-500/20 shrink-0"
+                                    title="Concept / Theory lesson"
+                                  >
+                                    Theory
+                                  </span>
+                                )}
 
                                 {problem.isPremium && (
                                   <span

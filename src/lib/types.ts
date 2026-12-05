@@ -21,28 +21,16 @@ export interface StudySession {
 
 export type ProblemDifficulty = 'Easy' | 'Medium' | 'Hard';
 
-export type ProblemSolveStatus = 
-  | 'clean_solve' 
-  | 'with_hints' 
-  | 'solution_referenced' 
-  | 'failed';
-
-export interface ProblemLog {
-  id: string;
-  created_at: string;
-  solved_date: string;
-  title: string;
-  url?: string;
-  difficulty: ProblemDifficulty;
-  topic: string; // Trees, Graphs, DP, Heaps, Sliding Window, etc.
-  solve_status: ProblemSolveStatus;
-  time_taken_minutes?: number;
-  mistake_notes?: string;
-  review_due_7d: string;
-  review_due_30d: string;
-  reviewed_7d: boolean;
-  reviewed_30d: boolean;
+export interface NeetCodeProblemProgress {
+  solved: boolean;
+  solvedDate?: string;
+  revised: boolean;
+  revisedDate?: string;
+  note?: string;
 }
+
+/** Maps NeetCode 150 problem slug (id) to solved & revision state. */
+export type NeetCodeProgressMap = Record<string, NeetCodeProblemProgress>;
 
 export type DesignType = 'HLD' | 'LLD' | 'AI_SYSTEM';
 

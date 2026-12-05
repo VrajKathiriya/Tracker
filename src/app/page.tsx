@@ -1,11 +1,11 @@
 'use client';
 
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Navbar, ActiveTab } from '@/components/Navbar';
 import { ActiveTimer } from '@/components/ActiveTimer';
 import { HoursAnalytics } from '@/components/HoursAnalytics';
 import { ActivityCalendar } from '@/components/ActivityCalendar';
-import { MistakesLogView } from '@/components/MistakesLogView';
+import { DsaView } from '@/components/DsaView';
 import { SystemDesignView } from '@/components/SystemDesignView';
 import { ProjectsView } from '@/components/ProjectsView';
 import { RoadmapGatesView } from '@/components/RoadmapGatesView';
@@ -14,7 +14,8 @@ import { JobHuntView } from '@/components/JobHuntView';
 
 import { 
   fetchStudySessions, 
-  fetchProblemsLog, 
+  fetchNeetCodeProgress, 
+  saveNeetCodeProblemProgress,
   fetchSystemDesignLogs, 
   fetchWeeklyReviews, 
   fetchRoadmapGates, 
@@ -22,10 +23,12 @@ import {
   fetchJobApplications 
 } from '@/lib/storage';
 import { ensureSupabaseConfig } from '@/lib/supabase';
+import { NeetCodeProblem } from '@/lib/neetcode-data';
 
 import { 
   StudySession, 
-  ProblemLog, 
+  NeetCodeProblemProgress,
+  NeetCodeProgressMap, 
   SystemDesignLog, 
   WeeklyReview, 
   RoadmapGate, 
@@ -41,7 +44,8 @@ export default function Home() {
 
   // Application Data States
   const [sessions, setSessions] = useState<StudySession[]>([]);
-  const [problems, setProblems] = useState<ProblemLog[]>([]);
+  const [neetCodeProgress, setNeetCodeProgress] = useState<NeetCodeProgressMap>({});
+  const neetCodeProgressRef = useRef<NeetCodeProgressMap>({});
   const [systemDesigns, setSystemDesigns] = useState<SystemDesignLog[]>([]);
   const [weeklyReviews, setWeeklyReviews] = useState<WeeklyReview[]>([]);
   const [gates, setGates] = useState<RoadmapGate[]>([]);
@@ -53,7 +57,7 @@ export default function Home() {
       await ensureSupabaseConfig();
       const [
         loadedSessions,
-        loadedProblems,
+        loadedNeetCodeProgress,
         loadedDesigns,
         loadedReviews,
         loadedGates,
@@ -61,7 +65,7 @@ export default function Home() {
         loadedApps,
       ] = await Promise.all([
         fetchStudySessions(),
-        fetchProblemsLog(),
+        fetchNeetCodeProgress(),
         fetchSystemDesignLogs(),
         fetchWeeklyReviews(),
         fetchRoadmapGates(),
@@ -70,7 +74,8 @@ export default function Home() {
       ]);
 
       setSessions(loadedSessions);
-      setProblems(loadedProblems);
+      neetCodeProgressRef.current = loadedNeetCodeProgress;
+      setNeetCodeProgress(loadedNeetCodeProgress);
       setSystemDesigns(loadedDesigns);
       setWeeklyReviews(loadedReviews);
       setGates(loadedGates);
@@ -82,6 +87,73 @@ export default function Home() {
       setIsLoading(false);
     }
   }, []);
+
+  const updateNeetCodeEntry = useCallback(
+    (
+      problem: NeetCodeProblem,
+      buildNext: (current: NeetCodeProblemProgress) => NeetCodeProblemProgress
+    ) => {
+      const current = neetCodeProgressRef.current[problem.id] ?? {
+        solved: false,
+        revised: false,
+      };
+      const nextEntry = buildNext(current);
+      const nextMap = { ...neetCodeProgressRef.current };
+      if (nextEntry.solved || nextEntry.revised || nextEntry.note?.trim()) {
+        nextMap[problem.id] = nextEntry;
+      } else {
+        delete nextMap[problem.id];
+      }
+      neetCodeProgressRef.current = nextMap;
+      setNeetCodeProgress(nextMap);
+
+      void saveNeetCodeProblemProgress(problem, nextEntry);
+    },
+    []
+  );
+
+  const toggleNeetCodeField = useCallback(
+    (problem: NeetCodeProblem, field: 'solved' | 'revised') => {
+      const today = new Date().toISOString().split('T')[0];
+      updateNeetCodeEntry(problem, (current) => {
+        const nextValue = !current[field];
+        return {
+          ...current,
+          [field]: nextValue,
+          ...(field === 'solved'
+            ? { solvedDate: nextValue ? today : undefined }
+            : { revisedDate: nextValue ? today : undefined }),
+        };
+      });
+    },
+    [updateNeetCodeEntry]
+  );
+
+  const handleToggleNeetCodeSolved = useCallback(
+    (problem: NeetCodeProblem) => toggleNeetCodeField(problem, 'solved'),
+    [toggleNeetCodeField]
+  );
+
+  const handleToggleNeetCodeRevised = useCallback(
+    (problem: NeetCodeProblem) => toggleNeetCodeField(problem, 'revised'),
+    [toggleNeetCodeField]
+  );
+
+  const handleSaveNeetCodeNote = useCallback(
+    (problem: NeetCodeProblem, note: string) => {
+      const trimmed = note.trim();
+      updateNeetCodeEntry(problem, (current) => {
+        const next = { ...current };
+        if (trimmed) {
+          next.note = trimmed;
+        } else {
+          delete next.note;
+        }
+        return next;
+      });
+    },
+    [updateNeetCodeEntry]
+  );
 
   useEffect(() => {
     setSelectedDate(new Date().toISOString().split('T')[0]);
@@ -146,8 +218,13 @@ export default function Home() {
               </div>
             )}
 
-            {activeTab === 'mistakes' && (
-              <MistakesLogView problems={problems} onRefresh={loadData} />
+            {activeTab === 'dsa' && (
+              <DsaView
+                neetCodeProgress={neetCodeProgress}
+                onToggleNeetCodeSolved={handleToggleNeetCodeSolved}
+                onToggleNeetCodeRevised={handleToggleNeetCodeRevised}
+                onSaveNeetCodeNote={handleSaveNeetCodeNote}
+              />
             )}
 
             {activeTab === 'system_design' && (

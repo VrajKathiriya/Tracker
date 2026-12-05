@@ -201,23 +201,3 @@ export const INITIAL_PROJECTS: ProjectMilestone[] = [
     ],
   },
 ];
-
-export const DSA_TOPICS = [
-  'Arrays & Hashing',
-  'Two Pointers',
-  'Sliding Window',
-  'Stack',
-  'Binary Search',
-  'Linked List',
-  'Trees (DFS, BFS, BST)',
-  'Tries',
-  'Heap / Priority Queue',
-  'Backtracking',
-  'Graphs (BFS, DFS, Topo Sort, Union-Find)',
-  'Advanced Graphs (Dijkstra, Shortest Path)',
-  '1-D Dynamic Programming',
-  '2-D Dynamic Programming / Knapsack',
-  'Greedy',
-  'Intervals',
-  'Math & Bit Manipulation',
-];

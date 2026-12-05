@@ -427,16 +427,16 @@ export function ActiveTimer({ sessions, onSessionLogged, onNavigateTab }: Active
           )}
         </div>
 
-        {/* Contextual Quick Links to Curated Resources / Mistakes Queue */}
+        {/* Contextual Quick Links to Curated Resources / DSA */}
         {onNavigateTab && (
           <div className="mt-4 pt-3 border-t border-zinc-900 flex items-center justify-center text-xs">
             {selectedBlock.blockNumber === 1 && (
               <button
                 type="button"
-                onClick={() => onNavigateTab('mistakes')}
+                onClick={() => onNavigateTab('dsa')}
                 className="inline-flex items-center gap-1.5 text-zinc-400 hover:text-amber-400 transition cursor-pointer"
               >
-                <span>🔥 Review Mistakes Log &amp; Problem Patterns</span>
+                <span>🔥 Open DSA Sheets &amp; NeetCode 150</span>
                 <span>&rarr;</span>
               </button>
             )}

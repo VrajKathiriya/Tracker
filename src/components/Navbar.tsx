@@ -3,7 +3,7 @@
 import React, { useState, useEffect } from 'react';
 import { 
   Timer, 
-  BookOpen, 
+  Code2, 
   Layers, 
   Rocket, 
   ShieldCheck, 
@@ -19,7 +19,7 @@ import { SupabaseModal } from './SupabaseModal';
 
 export type ActiveTab = 
   | 'timer' 
-  | 'mistakes' 
+  | 'dsa' 
   | 'system_design' 
   | 'projects' 
   | 'gates' 
@@ -65,7 +65,7 @@ export function Navbar({
 
   const navItems: { id: ActiveTab; label: string; icon: React.ReactNode }[] = [
     { id: 'timer', label: 'Daily Tracker & Timer', icon: <Timer className="w-4 h-4" /> },
-    { id: 'mistakes', label: 'DSA & Mistakes Queue', icon: <BookOpen className="w-4 h-4" /> },
+    { id: 'dsa', label: 'DSA', icon: <Code2 className="w-4 h-4" /> },
     { id: 'system_design', label: 'System Design & LLD', icon: <Layers className="w-4 h-4" /> },
     { id: 'projects', label: 'AI Projects (3)', icon: <Rocket className="w-4 h-4" /> },
     { id: 'gates', label: 'Roadmap & Gates', icon: <ShieldCheck className="w-4 h-4" /> },
@@ -178,7 +178,7 @@ export function Navbar({
                 <button
                   key={item.id}
                   onClick={() => onTabChange(item.id)}
-                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors ${
+                  className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
                     isActive
                       ? 'bg-zinc-800 text-white border border-zinc-700'
                       : 'text-zinc-400 hover:text-zinc-200 hover:bg-zinc-900/60'

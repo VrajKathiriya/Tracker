@@ -1,7 +1,8 @@
 import { getSupabaseClient } from './supabase';
 import { 
   StudySession, 
-  ProblemLog, 
+  NeetCodeProblemProgress,
+  NeetCodeProgressMap,
   SystemDesignLog, 
   WeeklyReview, 
   RoadmapGate, 
@@ -9,10 +10,17 @@ import {
   JobApplication 
 } from './types';
 import { INITIAL_GATES, INITIAL_PROJECTS } from './roadmap-data';
+import {
+  NEETCODE_150_PROBLEMS,
+  NeetCodeProblem,
+  getLeetCodeUrl,
+  getNeetCodeRowId,
+} from './neetcode-data';
 
 const LOCAL_STORAGE_KEYS = {
   SESSIONS: 'roadmap_sessions',
-  PROBLEMS: 'roadmap_problems',
+  NEETCODE_150: 'roadmap_neetcode_150',
+  NEETCODE_150_V2: 'roadmap_neetcode_150_v2',
   SYSTEM_DESIGN: 'roadmap_system_design',
   WEEKLY_REVIEWS: 'roadmap_weekly_reviews',
   GATES: 'roadmap_gates',
@@ -155,101 +163,206 @@ export async function deleteStudySession(id: string): Promise<void> {
 }
 
 // -------------------------------------------------------------
-// 2. PROBLEMS & MISTAKES LOG (Spaced Repetition)
+// 2. NEETCODE 150 CHECKLIST PROGRESS (Backed by problems_log + local cache)
 // -------------------------------------------------------------
-export async function fetchProblemsLog(): Promise<ProblemLog[]> {
+const neetCodeSlugSet = new Set<string>(NEETCODE_150_PROBLEMS.map((p) => p.id));
+const neetCodeIdByRowId = new Map<string, string>(
+  NEETCODE_150_PROBLEMS.map((p) => [getNeetCodeRowId(p.lcNumber), p.id])
+);
+const neetCodeRowIdBySlug = new Map<string, string>(
+  NEETCODE_150_PROBLEMS.map((p) => [p.id, getNeetCodeRowId(p.lcNumber)])
+);
+const neetCodeIdByTitle = new Map<string, string>(
+  NEETCODE_150_PROBLEMS.map((p) => [p.title.toLowerCase(), p.id])
+);
+const legacyRowIdsByProblem = new Map<string, string[]>();
+const pendingNeetCodeOps = new Map<string, Promise<void>>();
+
+function readLocalNeetCodeProgress(): NeetCodeProgressMap {
+  const v2 = getLocal<NeetCodeProgressMap | null>(LOCAL_STORAGE_KEYS.NEETCODE_150_V2, null);
+  if (v2 && typeof v2 === 'object') {
+    return v2;
+  }
+
+  // Migrate legacy string-only map if present
+  const legacy = getLocal<Record<string, string>>(LOCAL_STORAGE_KEYS.NEETCODE_150, {});
+  const migrated: NeetCodeProgressMap = {};
+  for (const [id, date] of Object.entries(legacy)) {
+    if (date) {
+      migrated[id] = { solved: true, solvedDate: date, revised: false };
+    }
+  }
+  return migrated;
+}
+
+function writeLocalNeetCodeProgress(map: NeetCodeProgressMap): void {
+  setLocal(LOCAL_STORAGE_KEYS.NEETCODE_150_V2, map);
+}
+
+function encodeNeetCodeNotes(slug: string, note?: string): string {
+  const trimmed = note?.trim();
+  return trimmed ? `neetcode150:${slug}\n${trimmed}` : `neetcode150:${slug}`;
+}
+
+function parseNeetCodeNotes(raw?: string | null): { markerId?: string; note?: string } {
+  if (!raw) return {};
+  if (raw.startsWith('neetcode150:')) {
+    const newlineIdx = raw.indexOf('\n');
+    if (newlineIdx === -1) {
+      return { markerId: raw.slice('neetcode150:'.length) };
+    }
+    const markerId = raw.slice('neetcode150:'.length, newlineIdx);
+    const note = raw.slice(newlineIdx + 1).trim();
+    return { markerId, ...(note ? { note } : {}) };
+  }
+  const trimmed = raw.trim();
+  return trimmed ? { note: trimmed } : {};
+}
+
+export async function fetchNeetCodeProgress(): Promise<NeetCodeProgressMap> {
   const supabase = getSupabaseClient();
   if (supabase) {
     try {
       const { data, error } = await supabase
         .from('problems_log')
-        .select('*')
-        .order('solved_date', { ascending: false });
+        .select('id, title, solved_date, solve_status, mistake_notes, reviewed_7d');
 
       if (!error && data) {
-        const cloudProblems = data as ProblemLog[];
-        setLocal(LOCAL_STORAGE_KEYS.PROBLEMS, cloudProblems);
-        return cloudProblems;
+        legacyRowIdsByProblem.clear();
+        const progressMap: NeetCodeProgressMap = {};
+        const fallbackDate = new Date().toISOString().split('T')[0];
+
+        for (const row of data as Array<{
+          id: string;
+          title?: string;
+          solved_date?: string;
+          solve_status?: string;
+          mistake_notes?: string | null;
+          reviewed_7d?: boolean;
+        }>) {
+          const { markerId, note } = parseNeetCodeNotes(row.mistake_notes);
+          // Prioritize slug marker & title before row UUID so reordered lists never mis-map older rows
+          const problemId =
+            (markerId && neetCodeSlugSet.has(markerId) ? markerId : undefined) ||
+            (row.title ? neetCodeIdByTitle.get(row.title.toLowerCase()) : undefined) ||
+            neetCodeIdByRowId.get(row.id);
+
+          if (problemId) {
+            const isSolved = row.solve_status !== 'failed';
+            const isRevised = Boolean(row.reviewed_7d);
+            if (isSolved || isRevised || note) {
+              progressMap[problemId] = {
+                solved: isSolved,
+                ...(isSolved ? { solvedDate: row.solved_date || fallbackDate } : {}),
+                revised: isRevised,
+                ...(isRevised ? { revisedDate: row.solved_date || fallbackDate } : {}),
+                ...(note ? { note } : {}),
+              };
+            }
+            const canonicalRowId = neetCodeRowIdBySlug.get(problemId);
+            if (row.id !== canonicalRowId) {
+              const existing = legacyRowIdsByProblem.get(problemId) ?? [];
+              existing.push(row.id);
+              legacyRowIdsByProblem.set(problemId, existing);
+            }
+          }
+        }
+
+        writeLocalNeetCodeProgress(progressMap);
+        return progressMap;
+      }
+
+      if (error) {
+        console.warn(`[Supabase fetchNeetCodeProgress (${error.code})]: ${error.message}`);
       }
     } catch (err) {
-      console.warn('[Supabase fetchProblemsLog exception]:', err);
+      console.warn('[Supabase fetchNeetCodeProgress exception]:', err);
     }
   }
-  return getLocal<ProblemLog[]>(LOCAL_STORAGE_KEYS.PROBLEMS, []);
+  return readLocalNeetCodeProgress();
 }
 
-export async function saveProblemLog(problem: Omit<ProblemLog, 'id' | 'created_at' | 'review_due_7d' | 'review_due_30d' | 'reviewed_7d' | 'reviewed_30d'>): Promise<ProblemLog> {
-  const today = new Date(problem.solved_date || new Date().toISOString().split('T')[0]);
-  
-  const due7 = new Date(today);
-  due7.setDate(due7.getDate() + 7);
-  
-  const due30 = new Date(today);
-  due30.setDate(due30.getDate() + 30);
+async function persistNeetCodeProgress(
+  problem: NeetCodeProblem,
+  nextState: NeetCodeProblemProgress
+): Promise<void> {
+  const supabase = getSupabaseClient();
+  if (!supabase) return;
 
-  const newProblem: ProblemLog = {
-    ...problem,
-    id: crypto.randomUUID(),
-    created_at: new Date().toISOString(),
-    review_due_7d: due7.toISOString().split('T')[0],
-    review_due_30d: due30.toISOString().split('T')[0],
-    reviewed_7d: false,
-    reviewed_30d: false,
+  const rowId = getNeetCodeRowId(problem.lcNumber);
+  const legacyIds = legacyRowIdsByProblem.get(problem.id) ?? [];
+  const today = new Date().toISOString().split('T')[0];
+  const hasNote = Boolean(nextState.note?.trim());
+
+  try {
+    if (nextState.solved || nextState.revised || hasNote) {
+      const { error } = await supabase.from('problems_log').upsert(
+        [
+          {
+            id: rowId,
+            solved_date: nextState.solvedDate || nextState.revisedDate || today,
+            title: problem.title,
+            url: getLeetCodeUrl(problem.slug),
+            difficulty: problem.difficulty,
+            topic: problem.topic,
+            solve_status: nextState.solved ? 'clean_solve' : 'failed',
+            reviewed_7d: nextState.revised,
+            mistake_notes: encodeNeetCodeNotes(problem.id, nextState.note),
+          },
+        ],
+        { onConflict: 'id' }
+      );
+      if (error) {
+        console.warn(`[Supabase saveNeetCodeProgress upsert (${error.code})]: ${error.message}`);
+      } else if (legacyIds.length > 0) {
+        await supabase.from('problems_log').delete().in('id', legacyIds);
+        legacyRowIdsByProblem.delete(problem.id);
+      }
+    } else {
+      const idsToDelete = Array.from(new Set([rowId, ...legacyIds]));
+      const { error } = await supabase.from('problems_log').delete().in('id', idsToDelete);
+      if (!error) {
+        legacyRowIdsByProblem.delete(problem.id);
+      } else {
+        console.warn(`[Supabase saveNeetCodeProgress delete (${error.code})]: ${error.message}`);
+      }
+    }
+  } catch (err) {
+    console.warn('[Supabase saveNeetCodeProgress exception]:', err);
+  }
+}
+
+export async function saveNeetCodeProblemProgress(
+  problem: NeetCodeProblem,
+  nextState: NeetCodeProblemProgress
+): Promise<void> {
+  const normalizedNote = nextState.note?.trim() || undefined;
+  const normalizedState: NeetCodeProblemProgress = {
+    ...nextState,
+    ...(normalizedNote ? { note: normalizedNote } : {}),
   };
-
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      const { data, error } = await supabase
-        .from('problems_log')
-        .insert([newProblem])
-        .select()
-        .single();
-      if (!error && data) {
-        const saved = data as ProblemLog;
-        const existing = getLocal<ProblemLog[]>(LOCAL_STORAGE_KEYS.PROBLEMS, []);
-        setLocal(LOCAL_STORAGE_KEYS.PROBLEMS, [saved, ...existing.filter(p => p.id !== saved.id)]);
-        return saved;
-      }
-    } catch (err) {
-      console.warn('[Supabase saveProblemLog exception]:', err);
-    }
+  if (!normalizedNote) {
+    delete normalizedState.note;
   }
 
-  const existing = getLocal<ProblemLog[]>(LOCAL_STORAGE_KEYS.PROBLEMS, []);
-  const updated = [newProblem, ...existing];
-  setLocal(LOCAL_STORAGE_KEYS.PROBLEMS, updated);
-  return newProblem;
-}
-
-export async function markProblemReviewed(id: string, interval: '7d' | '30d', status: boolean): Promise<void> {
-  const field = interval === '7d' ? 'reviewed_7d' : 'reviewed_30d';
-
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      await supabase.from('problems_log').update({ [field]: status }).eq('id', id);
-    } catch (err) {
-      console.warn('[Supabase markProblemReviewed exception]:', err);
-    }
+  // Update local cache immediately so fast reloads stay consistent
+  const current = readLocalNeetCodeProgress();
+  if (normalizedState.solved || normalizedState.revised || normalizedNote) {
+    writeLocalNeetCodeProgress({ ...current, [problem.id]: normalizedState });
+  } else {
+    const nextMap = { ...current };
+    delete nextMap[problem.id];
+    writeLocalNeetCodeProgress(nextMap);
   }
 
-  const existing = getLocal<ProblemLog[]>(LOCAL_STORAGE_KEYS.PROBLEMS, []);
-  const updated = existing.map(p => p.id === id ? { ...p, [field]: status } : p);
-  setLocal(LOCAL_STORAGE_KEYS.PROBLEMS, updated);
-}
-
-export async function deleteProblemLog(id: string): Promise<void> {
-  const supabase = getSupabaseClient();
-  if (supabase) {
-    try {
-      await supabase.from('problems_log').delete().eq('id', id);
-    } catch (err) {
-      console.warn('[Supabase deleteProblemLog exception]:', err);
-    }
-  }
-  const existing = getLocal<ProblemLog[]>(LOCAL_STORAGE_KEYS.PROBLEMS, []);
-  setLocal(LOCAL_STORAGE_KEYS.PROBLEMS, existing.filter(p => p.id !== id));
+  // Serialize cloud writes per problem to avoid out-of-order races on rapid edits
+  const previous = pendingNeetCodeOps.get(problem.id) ?? Promise.resolve();
+  const operation = previous.then(() => persistNeetCodeProgress(problem, normalizedState));
+  pendingNeetCodeOps.set(
+    problem.id,
+    operation.catch(() => {})
+  );
+  return operation;
 }
 
 // -------------------------------------------------------------

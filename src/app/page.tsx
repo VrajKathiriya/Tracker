@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Navbar, ActiveTab } from '@/components/Navbar';
 import { ActiveTimer } from '@/components/ActiveTimer';
-import { HoursAnalytics } from '@/components/HoursAnalytics';
+import { HoursSummaryCards, WeeklyAnalysisStack } from '@/components/HoursAnalytics';
 import { ActivityCalendar } from '@/components/ActivityCalendar';
 import { DsaView } from '@/components/DsaView';
 import { SystemDesignView } from '@/components/SystemDesignView';
@@ -195,19 +195,29 @@ export default function Home() {
           <div className="space-y-6 animate-fadeIn">
             {activeTab === 'timer' && (
               <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <div className="lg:col-span-8 space-y-6">
-                  <ActiveTimer 
-                    sessions={sessions} 
-                    onSessionLogged={loadData} 
-                    onNavigateTab={setActiveTab} 
-                  />
-                  <HoursAnalytics
-                    sessions={sessions}
-                    onSessionDeleted={loadData}
-                    currentWeek={currentWeek}
-                  />
+                {/* Desktop left column (8 cols); contents on mobile so WeeklyAnalysisStack renders last */}
+                <div className="contents lg:flex lg:flex-col lg:gap-6 lg:col-span-8 min-w-0">
+                  <div className="order-1 lg:order-none">
+                    <ActiveTimer 
+                      sessions={sessions} 
+                      onSessionLogged={loadData} 
+                      onNavigateTab={setActiveTab} 
+                    />
+                  </div>
+                  <div className="order-2 lg:order-none">
+                    <HoursSummaryCards
+                      sessions={sessions}
+                      currentWeek={currentWeek}
+                    />
+                  </div>
+                  <div className="order-4 lg:order-none">
+                    <WeeklyAnalysisStack
+                      sessions={sessions}
+                      currentWeek={currentWeek}
+                    />
+                  </div>
                 </div>
-                <div className="lg:col-span-4 space-y-6">
+                <div className="order-3 lg:order-none lg:col-span-4 space-y-6 min-w-0">
                   <ActivityCalendar
                     sessions={sessions}
                     selectedDate={selectedDate}

@@ -178,12 +178,11 @@ export function Navbar({
                 <button
                   type="button"
                   onClick={onSignOut}
-                  className="flex items-center gap-1.5 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 cursor-pointer"
+                  className="flex items-center justify-center p-1.5 sm:p-2 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 cursor-pointer"
                   title={userEmail ? `Signed in as ${userEmail} — Click to sign out` : 'Sign out'}
                   aria-label="Sign out"
                 >
                   <LogOut className="w-3.5 h-3.5 shrink-0" />
-                  <span className="hidden sm:inline">Sign Out</span>
                 </button>
               )}
             </div>

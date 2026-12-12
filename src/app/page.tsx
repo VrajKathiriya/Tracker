@@ -223,6 +223,7 @@ export default function Home() {
                     selectedDate={selectedDate}
                     onSelectDate={setSelectedDate}
                     onSessionDeleted={loadData}
+                    onSessionsChanged={loadData}
                   />
                 </div>
               </div>

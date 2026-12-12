@@ -134,11 +134,61 @@ export async function saveStudySession(session: Omit<StudySession, 'id' | 'creat
   return newSession;
 }
 
-export async function updateStudySession(session: StudySession): Promise<void> {
+/** Returns session duration in seconds, preferring exact duration_seconds when positive. */
+export function getSessionSeconds(session: StudySession): number {
+  if (typeof session.duration_seconds === 'number' && session.duration_seconds > 0) {
+    return session.duration_seconds;
+  }
+  return session.duration_minutes * 60;
+}
+
+export async function updateStudySession(session: StudySession): Promise<StudySession> {
+  const normalized: StudySession = {
+    ...session,
+    block_number: session.block_number ?? null,
+  };
+  const updatePayload = {
+    session_date: normalized.session_date,
+    category: normalized.category,
+    duration_minutes: normalized.duration_minutes,
+    duration_seconds: normalized.duration_seconds ?? normalized.duration_minutes * 60,
+    block_number: normalized.block_number ?? null,
+    title: normalized.title ?? null,
+    notes: normalized.notes ?? null,
+  };
+
   const supabase = getSupabaseClient();
   if (supabase) {
     try {
-      const { error } = await supabase.from('study_sessions').update(session).eq('id', session.id);
+      let { data, error } = await supabase
+        .from('study_sessions')
+        .update(updatePayload)
+        .eq('id', normalized.id)
+        .select()
+        .single();
+
+      // If Postgres table in Supabase doesn't have duration_seconds column yet, retry without it
+      if (error && (error.code === 'PGRST204' || error.message?.includes('duration_seconds'))) {
+        const { duration_seconds: _unused, ...withoutSeconds } = updatePayload;
+        void _unused;
+        const retry = await supabase
+          .from('study_sessions')
+          .update(withoutSeconds)
+          .eq('id', normalized.id)
+          .select()
+          .single();
+        data = retry.data;
+        error = retry.error;
+      }
+
+      if (!error && data) {
+        const saved = { ...normalized, ...data } as StudySession;
+        const existing = getLocal<StudySession[]>(LOCAL_STORAGE_KEYS.SESSIONS, []);
+        const updated = existing.map(s => s.id === saved.id ? saved : s);
+        setLocal(LOCAL_STORAGE_KEYS.SESSIONS, updated);
+        return saved;
+      }
+
       if (error) {
         console.warn(`[Supabase updateStudySession Error ${error.code}]:`, error.message);
       }
@@ -147,8 +197,9 @@ export async function updateStudySession(session: StudySession): Promise<void> {
     }
   }
   const existing = getLocal<StudySession[]>(LOCAL_STORAGE_KEYS.SESSIONS, []);
-  const updated = existing.map(s => s.id === session.id ? session : s);
+  const updated = existing.map(s => s.id === normalized.id ? normalized : s);
   setLocal(LOCAL_STORAGE_KEYS.SESSIONS, updated);
+  return normalized;
 }
 
 export async function deleteStudySession(id: string): Promise<void> {

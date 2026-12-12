@@ -15,7 +15,7 @@ import {
 } from 'lucide-react';
 import { DAILY_BLOCKS, DailyBlockConfig } from '@/lib/roadmap-data';
 import { StudySession } from '@/lib/types';
-import { saveStudySession, updateStudySession } from '@/lib/storage';
+import { saveStudySession, updateStudySession, getSessionSeconds } from '@/lib/storage';
 import { ActiveTab } from './Navbar';
 
 interface ActiveTimerProps {
@@ -59,10 +59,7 @@ export function ActiveTimer({ sessions, onSessionLogged, onNavigateTab }: Active
     if (!todayStr) return 0;
     return sessions
       .filter((s) => s.session_date === todayStr && s.block_number === blockNum)
-      .reduce((acc, s) => {
-        const sec = s.duration_seconds !== undefined ? s.duration_seconds : s.duration_minutes * 60;
-        return acc + sec;
-      }, 0);
+      .reduce((acc, s) => acc + getSessionSeconds(s), 0);
   }, [sessions, todayStr]);
 
   // Base seconds already saved in database/storage for currently selected block today

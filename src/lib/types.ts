@@ -14,7 +14,7 @@ export interface StudySession {
   category: StudyCategory;
   duration_minutes: number;
   duration_seconds?: number;
-  block_number?: 1 | 2 | 3 | 4;
+  block_number?: 1 | 2 | 3 | 4 | null;
   title?: string;
   notes?: string;
 }

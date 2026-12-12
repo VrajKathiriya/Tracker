@@ -5,33 +5,50 @@ import {
   ChevronLeft, 
   ChevronRight, 
   Calendar as CalendarIcon, 
-  Clock, 
   Flame, 
-  Trash2, 
-  BookOpen, 
-  Layers, 
-  Bot, 
-  RotateCw 
+  Trash2,
+  Pencil,
+  Plus,
 } from 'lucide-react';
 import { StudySession, StudyCategory } from '@/lib/types';
-import { deleteStudySession } from '@/lib/storage';
+import { deleteStudySession, getSessionSeconds } from '@/lib/storage';
 import { DAILY_BLOCKS } from '@/lib/roadmap-data';
+import { StudyLogModal } from './StudyLogModal';
+
+const CATEGORY_BADGE_MAP: Record<StudyCategory, { label: string; className: string }> = {
+  dsa: { label: 'DSA', className: 'bg-amber-500/10 text-amber-400 border border-amber-500/20' },
+  system_design: { label: 'Sys Design', className: 'bg-blue-500/10 text-blue-400 border border-blue-500/20' },
+  applied_ai: { label: 'Applied AI', className: 'bg-emerald-500/10 text-emerald-400 border border-emerald-500/20' },
+  core_cs: { label: 'Core CS', className: 'bg-cyan-500/10 text-cyan-400 border border-cyan-500/20' },
+  revision: { label: 'Revision', className: 'bg-purple-500/10 text-purple-400 border border-purple-500/20' },
+  mocks: { label: 'Mocks', className: 'bg-pink-500/10 text-pink-400 border border-pink-500/20' },
+  other: { label: 'Other', className: 'bg-zinc-800 text-zinc-400 border border-zinc-700/60' },
+};
+
+type LogModalState =
+  | { mode: 'add'; date: string }
+  | { mode: 'edit'; date: string; session: StudySession }
+  | null;
 
 interface ActivityCalendarProps {
   sessions: StudySession[];
   selectedDate: string;
   onSelectDate: (date: string) => void;
   onSessionDeleted: () => void;
+  onSessionsChanged?: () => void;
 }
 
 export function ActivityCalendar({ 
   sessions, 
   selectedDate, 
   onSelectDate, 
-  onSessionDeleted 
+  onSessionDeleted,
+  onSessionsChanged,
 }: ActivityCalendarProps) {
   const [todayStr, setTodayStr] = useState<string>('');
   const [viewDate, setViewDate] = useState<Date>(() => new Date(2026, 10, 1));
+  const [logModalState, setLogModalState] = useState<LogModalState>(null);
+  const notifySessionsChanged = onSessionsChanged ?? onSessionDeleted;
 
   useEffect(() => {
     const now = new Date();
@@ -118,7 +135,7 @@ export function ActivityCalendar({
     .filter((s) => s.session_date === selectedDate)
     .sort((a, b) => new Date(b.created_at || 0).getTime() - new Date(a.created_at || 0).getTime());
   const selectedDayTotalSeconds = selectedDaySessions.reduce(
-    (acc, s) => acc + (s.duration_seconds !== undefined ? s.duration_seconds : s.duration_minutes * 60),
+    (acc, s) => acc + getSessionSeconds(s),
     0
   );
   const selH = Math.floor(selectedDayTotalSeconds / 3600);
@@ -129,7 +146,7 @@ export function ActivityCalendar({
   const blockSeconds = (blockNum: number) => {
     return selectedDaySessions
       .filter((s) => s.block_number === blockNum)
-      .reduce((acc, s) => acc + (s.duration_seconds !== undefined ? s.duration_seconds : s.duration_minutes * 60), 0);
+      .reduce((acc, s) => acc + getSessionSeconds(s), 0);
   };
 
   const formatHMS = (totalSec: number) => {
@@ -137,6 +154,16 @@ export function ActivityCalendar({
     const m = Math.floor((totalSec % 3600) / 60);
     const s = totalSec % 60;
     return `${h}h ${m}m ${s}s`;
+  };
+
+  const formatCompactDuration = (totalSec: number) => {
+    const h = Math.floor(totalSec / 3600);
+    const m = Math.floor((totalSec % 3600) / 60);
+    const s = totalSec % 60;
+    if (h > 0) {
+      return s > 0 ? `${h}h ${m}m ${s}s` : `${h}h ${m}m`;
+    }
+    return s > 0 ? `${m}m ${s}s` : `${m}m`;
   };
 
   const getIntensityClass = (minutes: number) => {
@@ -153,25 +180,36 @@ export function ActivityCalendar({
   const handleDeleteSession = async (id: string) => {
     if (confirm('Delete this logged practice session?')) {
       await deleteStudySession(id);
-      onSessionDeleted();
+      notifySessionsChanged();
     }
   };
 
-  const getCategoryBadge = (cat: StudyCategory) => {
-    switch (cat) {
-      case 'dsa':
-        return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20">DSA</span>;
-      case 'system_design':
-        return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-blue-500/10 text-blue-400 border border-blue-500/20">Sys Design</span>;
-      case 'applied_ai':
-        return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Applied AI</span>;
-      case 'core_cs':
-        return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-cyan-500/10 text-cyan-400 border border-cyan-500/20">Core CS</span>;
-      case 'revision':
-        return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-purple-500/10 text-purple-400 border border-purple-500/20">Revision</span>;
-      default:
-        return <span className="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-zinc-800 text-zinc-400">Other</span>;
+  const openAddModal = () => {
+    const fallbackDate = selectedDate || todayStr || new Date().toISOString().split('T')[0];
+    setLogModalState({ mode: 'add', date: fallbackDate });
+  };
+
+  const openEditModal = (session: StudySession) => {
+    setLogModalState({ mode: 'edit', date: session.session_date, session });
+  };
+
+  const handleLogSaved = (savedDate: string) => {
+    setLogModalState(null);
+    if (savedDate && savedDate !== selectedDate) {
+      onSelectDate(savedDate);
     }
+    notifySessionsChanged();
+  };
+
+  const getCategoryBadge = (cat: StudyCategory) => {
+    const badge = CATEGORY_BADGE_MAP[cat] ?? CATEGORY_BADGE_MAP.other;
+    return (
+      <span
+        className={`px-1.5 py-0.5 rounded text-[9px] leading-none font-semibold whitespace-nowrap shrink-0 ${badge.className}`}
+      >
+        {badge.label}
+      </span>
+    );
   };
 
   return (
@@ -386,8 +424,19 @@ export function ActivityCalendar({
 
         {/* Sessions list for this day */}
         <div className="space-y-2 pt-1">
-          <div className="text-[11px] font-semibold text-zinc-400 uppercase tracking-wider">
-            Logged Sessions ({selectedDaySessions.length})
+          <div className="flex items-center justify-between gap-2">
+            <div className="text-[10px] font-semibold text-zinc-400 uppercase tracking-wider">
+              Logged Sessions ({selectedDaySessions.length})
+            </div>
+            <button
+              type="button"
+              onClick={openAddModal}
+              className="inline-flex items-center gap-1 px-2 py-1 rounded-md text-[10px] font-medium bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/25 transition cursor-pointer shrink-0"
+              title="Add a manual study log for this day"
+            >
+              <Plus className="w-3 h-3" />
+              <span>Add Log</span>
+            </button>
           </div>
 
           {selectedDaySessions.length === 0 ? (
@@ -404,32 +453,43 @@ export function ActivityCalendar({
                   key={s.id}
                   className="p-2.5 bg-zinc-950/80 border border-zinc-850 rounded-xl flex items-start justify-between gap-2 text-xs"
                 >
-                  <div className="space-y-1">
-                    <div className="flex items-center gap-1.5">
-                      {getCategoryBadge(s.category)}
-                      <span className="font-semibold text-zinc-200">{s.title || 'Study Session'}</span>
+                  <div className="space-y-1 min-w-0 flex-1">
+                    <div className="flex items-start gap-1.5 min-w-0">
+                      <span className="mt-[1px] shrink-0 flex">
+                        {getCategoryBadge(s.category)}
+                      </span>
+                      <span className="text-[11px] font-medium text-zinc-200 leading-tight break-words">
+                        {s.title || 'Study Session'}
+                      </span>
                     </div>
                     {s.notes && (
-                      <p className="text-[11px] text-zinc-400 leading-relaxed bg-zinc-900/60 p-1.5 rounded border border-zinc-800/60">
+                      <p className="text-[10.5px] text-zinc-400 leading-relaxed bg-zinc-900/60 p-1.5 rounded border border-zinc-800/60 break-words">
                         {s.notes}
                       </p>
                     )}
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono text-[11px] text-zinc-300 font-semibold">
-                      {s.duration_seconds !== undefined
-                        ? (s.duration_seconds >= 3600
-                            ? `${Math.floor(s.duration_seconds / 3600)}h ${Math.floor((s.duration_seconds % 3600) / 60)}m ${s.duration_seconds % 60}s`
-                            : `${Math.floor(s.duration_seconds / 60)}m ${s.duration_seconds % 60}s`)
-                        : `${s.duration_minutes}m`}
+                  <div className="flex items-center gap-1 shrink-0">
+                    <span className="font-mono text-[10px] text-zinc-300 font-semibold whitespace-nowrap mr-0.5">
+                      {formatCompactDuration(getSessionSeconds(s))}
                     </span>
                     <button
-                      onClick={() => handleDeleteSession(s.id)}
-                      className="p-1 text-zinc-500 hover:text-rose-400 transition"
-                      title="Delete session"
+                      type="button"
+                      onClick={() => openEditModal(s)}
+                      className="p-1 text-zinc-500 hover:text-indigo-400 transition cursor-pointer"
+                      title="Edit session"
+                      aria-label="Edit session"
                     >
-                      <Trash2 className="w-3.5 h-3.5" />
+                      <Pencil className="w-3 h-3" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDeleteSession(s.id)}
+                      className="p-1 text-zinc-500 hover:text-rose-400 transition cursor-pointer"
+                      title="Delete session"
+                      aria-label="Delete session"
+                    >
+                      <Trash2 className="w-3 h-3" />
                     </button>
                   </div>
                 </div>
@@ -438,6 +498,17 @@ export function ActivityCalendar({
           )}
         </div>
       </div>
+
+      {logModalState && (
+        <StudyLogModal
+          key={logModalState.mode === 'edit' ? `edit-${logModalState.session.id}` : `add-${logModalState.date}`}
+          mode={logModalState.mode}
+          initialDate={logModalState.date}
+          session={logModalState.mode === 'edit' ? logModalState.session : null}
+          onClose={() => setLogModalState(null)}
+          onSaved={handleLogSaved}
+        />
+      )}
     </div>
   );
 }

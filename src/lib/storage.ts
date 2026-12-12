@@ -53,6 +53,18 @@ function setLocal<T>(key: string, value: T): void {
   }
 }
 
+/** Clears cached tracker data in localStorage (used when signing out). */
+export function clearLocalTrackerCache(): void {
+  if (typeof window === 'undefined') return;
+  try {
+    Object.values(LOCAL_STORAGE_KEYS).forEach((key) => {
+      localStorage.removeItem(key);
+    });
+  } catch (err) {
+    console.error('Local storage clear error:', err);
+  }
+}
+
 // -------------------------------------------------------------
 // 1. STUDY SESSIONS
 // -------------------------------------------------------------

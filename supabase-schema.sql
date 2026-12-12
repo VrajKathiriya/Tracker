@@ -197,22 +197,41 @@ VALUES
 )
 ON CONFLICT (project_slug) DO NOTHING;
 
--- Disable Row Level Security for simple single-user personal access (or enable policies if multi-tenant)
-ALTER TABLE study_sessions DISABLE ROW LEVEL SECURITY;
-ALTER TABLE problems_log DISABLE ROW LEVEL SECURITY;
-ALTER TABLE system_design_log DISABLE ROW LEVEL SECURITY;
-ALTER TABLE weekly_reviews DISABLE ROW LEVEL SECURITY;
-ALTER TABLE roadmap_gates DISABLE ROW LEVEL SECURITY;
-ALTER TABLE project_milestones DISABLE ROW LEVEL SECURITY;
-ALTER TABLE job_applications DISABLE ROW LEVEL SECURITY;
+-- Enable Row Level Security and scope rows to authenticated owner
+DO $$
+DECLARE
+  v_table text;
+  v_tables text[] := ARRAY[
+    'study_sessions',
+    'problems_log',
+    'system_design_log',
+    'weekly_reviews',
+    'roadmap_gates',
+    'project_milestones',
+    'job_applications'
+  ];
+BEGIN
+  FOREACH v_table IN ARRAY v_tables LOOP
+    EXECUTE format('ALTER TABLE public.%I ADD COLUMN IF NOT EXISTS user_id uuid REFERENCES auth.users(id) ON DELETE CASCADE DEFAULT auth.uid()', v_table);
+    EXECUTE format('CREATE INDEX IF NOT EXISTS %I ON public.%I (user_id)', 'idx_' || v_table || '_user_id', v_table);
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', v_table);
 
--- Grant full schema and table permissions to Supabase API roles (anon, authenticated, service_role)
-GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
-GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
-GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
+    EXECUTE format('DROP POLICY IF EXISTS "Owner select" ON public.%I', v_table);
+    EXECUTE format('DROP POLICY IF EXISTS "Owner insert" ON public.%I', v_table);
+    EXECUTE format('DROP POLICY IF EXISTS "Owner update" ON public.%I', v_table);
+    EXECUTE format('DROP POLICY IF EXISTS "Owner delete" ON public.%I', v_table);
 
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO anon, authenticated, service_role;
+    EXECUTE format('CREATE POLICY "Owner select" ON public.%I FOR SELECT TO authenticated USING ((select auth.uid()) = user_id)', v_table);
+    EXECUTE format('CREATE POLICY "Owner insert" ON public.%I FOR INSERT TO authenticated WITH CHECK ((select auth.uid()) = user_id)', v_table);
+    EXECUTE format('CREATE POLICY "Owner update" ON public.%I FOR UPDATE TO authenticated USING ((select auth.uid()) = user_id) WITH CHECK ((select auth.uid()) = user_id)', v_table);
+    EXECUTE format('CREATE POLICY "Owner delete" ON public.%I FOR DELETE TO authenticated USING ((select auth.uid()) = user_id)', v_table);
+  END LOOP;
+END $$;
+
+-- Revoke anonymous public access and grant CRUD only to authenticated role
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon, PUBLIC;
+GRANT USAGE ON SCHEMA public TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO authenticated, service_role;
+GRANT ALL ON ALL ROUTINES IN SCHEMA public TO authenticated, service_role;
 

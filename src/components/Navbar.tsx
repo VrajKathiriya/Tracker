@@ -12,9 +12,10 @@ import {
   Database,
   CheckCircle2,
   AlertCircle,
-  Calendar as CalendarIcon
+  Calendar as CalendarIcon,
+  LogOut
 } from 'lucide-react';
-import { isSupabaseConfigured, ensureSupabaseConfig, checkSupabaseHealth, SupabaseHealthStatus } from '@/lib/supabase';
+import { ensureSupabaseConfig, checkSupabaseHealth, SupabaseHealthStatus } from '@/lib/supabase';
 import { SupabaseModal } from './SupabaseModal';
 
 export type ActiveTab = 
@@ -32,6 +33,8 @@ interface NavbarProps {
   currentWeek: number;
   onWeekChange: (week: number) => void;
   totalHoursCompleted: number;
+  userEmail?: string | null;
+  onSignOut?: () => void;
 }
 
 export function Navbar({ 
@@ -39,7 +42,9 @@ export function Navbar({
   onTabChange, 
   currentWeek, 
   onWeekChange,
-  totalHoursCompleted 
+  totalHoursCompleted,
+  userEmail,
+  onSignOut
 }: NavbarProps) {
   const [healthStatus, setHealthStatus] = useState<SupabaseHealthStatus>('not_configured');
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -54,7 +59,7 @@ export function Navbar({
   useEffect(() => {
     setTodayFormatted(new Date().toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }));
     refreshHealth();
-  }, []);
+  }, [userEmail]);
 
   const getPhaseName = (week: number) => {
     if (week <= 13) return 'Phase 1: Foundations';
@@ -141,6 +146,8 @@ export function Navbar({
                 title={
                   healthStatus === 'connected'
                     ? 'Supabase database live & sync ready'
+                    : healthStatus === 'auth_required'
+                    ? 'Sign in required for Supabase cloud sync'
                     : healthStatus === 'permission_denied'
                     ? 'Action needed: PostgreSQL permission denied (42501) - Click to fix'
                     : healthStatus === 'error'
@@ -150,6 +157,8 @@ export function Navbar({
                 aria-label={
                   healthStatus === 'connected'
                     ? 'Supabase database live & sync ready'
+                    : healthStatus === 'auth_required'
+                    ? 'Sign in required for Supabase cloud sync'
                     : healthStatus === 'permission_denied'
                     ? 'Action needed: PostgreSQL permission denied (42501) - Click to fix'
                     : healthStatus === 'error'
@@ -164,6 +173,19 @@ export function Navbar({
                   <AlertCircle className={`w-3.5 h-3.5 shrink-0 ${healthStatus === 'permission_denied' || healthStatus === 'error' ? 'text-rose-400' : 'text-amber-400'}`} />
                 )}
               </button>
+
+              {onSignOut && (
+                <button
+                  type="button"
+                  onClick={onSignOut}
+                  className="flex items-center gap-1.5 text-[11px] sm:text-xs px-2 sm:px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-zinc-800 text-zinc-300 hover:text-white transition shrink-0 cursor-pointer"
+                  title={userEmail ? `Signed in as ${userEmail} — Click to sign out` : 'Sign out'}
+                  aria-label="Sign out"
+                >
+                  <LogOut className="w-3.5 h-3.5 shrink-0" />
+                  <span className="hidden sm:inline">Sign Out</span>
+                </button>
+              )}
             </div>
           </div>
 

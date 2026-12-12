@@ -79,12 +79,36 @@ export function getSupabaseClient(): SupabaseClient | null {
   }
 }
 
-export type SupabaseHealthStatus = 'connected' | 'permission_denied' | 'not_configured' | 'error';
+export type SupabaseHealthStatus = 'connected' | 'auth_required' | 'permission_denied' | 'not_configured' | 'error';
 
 export interface HealthCheckResult {
   status: SupabaseHealthStatus;
   message?: string;
   hint?: string;
+}
+
+export async function signInWithEmail(email: string, password: string): Promise<{ error: string | null }> {
+  await ensureSupabaseConfig();
+  const client = getSupabaseClient();
+  if (!client) {
+    return { error: 'Supabase is not configured. Check your environment credentials.' };
+  }
+
+  const { error } = await client.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+
+  if (error) {
+    return { error: error.message };
+  }
+  return { error: null };
+}
+
+export async function signOutFromSupabase(): Promise<void> {
+  const client = getSupabaseClient();
+  if (!client) return;
+  await client.auth.signOut();
 }
 
 export async function checkSupabaseHealth(): Promise<HealthCheckResult> {
@@ -98,7 +122,15 @@ export async function checkSupabaseHealth(): Promise<HealthCheckResult> {
   }
 
   try {
-    const { data, error } = await client
+    const { data: { session } } = await client.auth.getSession();
+    if (!session) {
+      return {
+        status: 'auth_required',
+        message: 'Sign in required to read and sync your cloud data.',
+      };
+    }
+
+    const { error } = await client
       .from('study_sessions')
       .select('id')
       .limit(1);
@@ -110,14 +142,15 @@ export async function checkSupabaseHealth(): Promise<HealthCheckResult> {
     if (error.code === '42501' || error.message?.toLowerCase().includes('permission denied')) {
       return {
         status: 'permission_denied',
-        message: 'Permission denied (42501): PostgreSQL table privileges not granted to anon role.',
-        hint: error.hint || 'GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;'
+        message: 'Permission denied (42501): PostgreSQL RLS or table privileges missing for authenticated user.',
+        hint: error.hint || 'Verify authenticated grants and RLS owner policies in Supabase.'
       };
     }
 
     return { status: 'error', message: error.message };
-  } catch (err: any) {
-    return { status: 'error', message: err?.message || 'Unexpected connection error' };
+  } catch (err: unknown) {
+    const message = err instanceof Error ? err.message : 'Unexpected connection error';
+    return { status: 'error', message };
   }
 }
 

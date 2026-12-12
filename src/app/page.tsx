@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Navbar, ActiveTab } from '@/components/Navbar';
+import { AuthGate } from '@/components/AuthGate';
 import { ActiveTimer } from '@/components/ActiveTimer';
 import { HoursSummaryCards, WeeklyAnalysisStack } from '@/components/HoursAnalytics';
 import { ActivityCalendar } from '@/components/ActivityCalendar';
@@ -20,9 +21,10 @@ import {
   fetchWeeklyReviews, 
   fetchRoadmapGates, 
   fetchProjectMilestones, 
-  fetchJobApplications 
+  fetchJobApplications,
+  clearLocalTrackerCache
 } from '@/lib/storage';
-import { ensureSupabaseConfig } from '@/lib/supabase';
+import { ensureSupabaseConfig, getSupabaseClient, signOutFromSupabase } from '@/lib/supabase';
 import { NeetCodeProblem } from '@/lib/neetcode-data';
 
 import { 
@@ -41,6 +43,9 @@ export default function Home() {
   const [currentWeek, setCurrentWeek] = useState<number>(1);
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [authState, setAuthState] = useState<'checking' | 'unauthenticated' | 'authenticated' | 'local_only'>('checking');
+  const [authUserEmail, setAuthUserEmail] = useState<string | null>(null);
+  const isAuthenticatedRef = useRef<boolean>(false);
 
   // Application Data States
   const [sessions, setSessions] = useState<StudySession[]>([]);
@@ -156,14 +161,112 @@ export default function Home() {
   );
 
   useEffect(() => {
-    setSelectedDate(new Date().toISOString().split('T')[0]);
-    loadData();
-    // Load persisted week preference
-    const savedWeek = localStorage.getItem('tracker_current_week');
-    if (savedWeek) {
-      setCurrentWeek(Number(savedWeek));
-    }
+    let active = true;
+    let subscription: { unsubscribe: () => void } | null = null;
+
+    const resetWorkspaceState = () => {
+      clearLocalTrackerCache();
+      setSessions([]);
+      neetCodeProgressRef.current = {};
+      setNeetCodeProgress({});
+      setSystemDesigns([]);
+      setWeeklyReviews([]);
+      setGates([]);
+      setProjects([]);
+      setApplications([]);
+    };
+
+    const initApp = async () => {
+      await ensureSupabaseConfig();
+      if (!active) return;
+
+      setSelectedDate(new Date().toISOString().split('T')[0]);
+      const savedWeek = localStorage.getItem('tracker_current_week');
+      if (savedWeek) {
+        setCurrentWeek(Number(savedWeek));
+      }
+
+      const supabase = getSupabaseClient();
+      if (!supabase) {
+        isAuthenticatedRef.current = true;
+        setAuthState('local_only');
+        await loadData();
+        return;
+      }
+
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!active) return;
+
+      if (session) {
+        const { data: { user }, error } = await supabase.auth.getUser();
+        if (!active) return;
+
+        const isAuthRejected =
+          error && (error.status === 401 || error.status === 403 || error.code === 'user_not_found');
+
+        if (user && !error) {
+          isAuthenticatedRef.current = true;
+          setAuthUserEmail(user.email ?? null);
+          setAuthState('authenticated');
+          await loadData();
+        } else if (!isAuthRejected && session.user) {
+          // Temporary network hiccup while offline; keep local cached view active
+          isAuthenticatedRef.current = true;
+          setAuthUserEmail(session.user.email ?? null);
+          setAuthState('authenticated');
+          await loadData();
+        } else {
+          await supabase.auth.signOut();
+          resetWorkspaceState();
+          if (!active) return;
+          isAuthenticatedRef.current = false;
+          setAuthUserEmail(null);
+          setAuthState('unauthenticated');
+          setIsLoading(false);
+        }
+      } else {
+        isAuthenticatedRef.current = false;
+        setAuthUserEmail(null);
+        setAuthState('unauthenticated');
+        setIsLoading(false);
+      }
+
+      const { data } = supabase.auth.onAuthStateChange(async (event, nextSession) => {
+        if (!active) return;
+        if (event === 'SIGNED_IN' && nextSession?.user) {
+          const wasAuthenticated = isAuthenticatedRef.current;
+          isAuthenticatedRef.current = true;
+          setAuthUserEmail(nextSession.user.email ?? null);
+          setAuthState('authenticated');
+          if (!wasAuthenticated) {
+            setIsLoading(true);
+          }
+          await loadData();
+        } else if (event === 'SIGNED_OUT') {
+          isAuthenticatedRef.current = false;
+          resetWorkspaceState();
+          setAuthUserEmail(null);
+          setAuthState('unauthenticated');
+          setIsLoading(false);
+        } else if (event === 'TOKEN_REFRESHED' && nextSession?.user) {
+          setAuthUserEmail(nextSession.user.email ?? null);
+        }
+      });
+
+      subscription = data.subscription;
+    };
+
+    void initApp();
+
+    return () => {
+      active = false;
+      subscription?.unsubscribe();
+    };
   }, [loadData]);
+
+  const handleSignOut = async () => {
+    await signOutFromSupabase();
+  };
 
   const handleWeekChange = (w: number) => {
     setCurrentWeek(w);
@@ -173,6 +276,21 @@ export default function Home() {
   const totalMinutes = sessions.reduce((acc, s) => acc + s.duration_minutes, 0);
   const totalHours = totalMinutes / 60;
 
+  if (authState === 'checking') {
+    return (
+      <div className="min-h-screen bg-zinc-950 text-zinc-100 flex items-center justify-center font-sans">
+        <div className="flex flex-col items-center gap-3">
+          <div className="w-8 h-8 border-2 border-indigo-500 border-t-transparent rounded-full animate-spin" />
+          <span className="text-xs text-zinc-400 font-medium">Checking session...</span>
+        </div>
+      </div>
+    );
+  }
+
+  if (authState === 'unauthenticated') {
+    return <AuthGate />;
+  }
+
   return (
     <div className="min-h-screen bg-zinc-950 text-zinc-100 flex flex-col font-sans selection:bg-indigo-500/30 selection:text-indigo-200">
       <Navbar
@@ -181,6 +299,8 @@ export default function Home() {
         currentWeek={currentWeek}
         onWeekChange={handleWeekChange}
         totalHoursCompleted={totalHours}
+        userEmail={authUserEmail}
+        onSignOut={authState === 'authenticated' ? handleSignOut : undefined}
       />
 
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">

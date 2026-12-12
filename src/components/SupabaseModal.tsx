@@ -26,29 +26,20 @@ interface SupabaseModalProps {
   onStatusChange?: () => void;
 }
 
-const PERMISSION_SQL = `-- 1. Grant schema usage
-GRANT USAGE ON SCHEMA public TO anon, authenticated, service_role;
+const PERMISSION_SQL = `-- 1. Ensure authenticated role has CRUD privileges
+GRANT USAGE ON SCHEMA public TO authenticated, service_role;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
 
--- 2. Grant table, sequence and routine privileges
-GRANT ALL ON ALL TABLES IN SCHEMA public TO anon, authenticated, service_role;
-GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO anon, authenticated, service_role;
-GRANT ALL ON ALL ROUTINES IN SCHEMA public TO anon, authenticated, service_role;
+-- 2. Enable Row Level Security (RLS) on all tables
+ALTER TABLE study_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE problems_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE system_design_log ENABLE ROW LEVEL SECURITY;
+ALTER TABLE weekly_reviews ENABLE ROW LEVEL SECURITY;
+ALTER TABLE roadmap_gates ENABLE ROW LEVEL SECURITY;
+ALTER TABLE project_milestones ENABLE ROW LEVEL SECURITY;
+ALTER TABLE job_applications ENABLE ROW LEVEL SECURITY;
 
--- 3. Set default privileges for any future tables
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON TABLES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON SEQUENCES TO anon, authenticated, service_role;
-ALTER DEFAULT PRIVILEGES IN SCHEMA public GRANT ALL ON ROUTINES TO anon, authenticated, service_role;
-
--- 4. Disable RLS for single-user personal tracker
-ALTER TABLE study_sessions DISABLE ROW LEVEL SECURITY;
-ALTER TABLE problems_log DISABLE ROW LEVEL SECURITY;
-ALTER TABLE system_design_log DISABLE ROW LEVEL SECURITY;
-ALTER TABLE weekly_reviews DISABLE ROW LEVEL SECURITY;
-ALTER TABLE roadmap_gates DISABLE ROW LEVEL SECURITY;
-ALTER TABLE project_milestones DISABLE ROW LEVEL SECURITY;
-ALTER TABLE job_applications DISABLE ROW LEVEL SECURITY;
-
--- 5. Add duration_seconds column for precise seconds tracking
+-- 3. Ensure duration_seconds column exists for precise seconds tracking
 ALTER TABLE study_sessions ADD COLUMN IF NOT EXISTS duration_seconds INTEGER DEFAULT 0;`;
 
 export function SupabaseModal({ isOpen, onClose, onStatusChange }: SupabaseModalProps) {
@@ -156,13 +147,15 @@ export function SupabaseModal({ isOpen, onClose, onStatusChange }: SupabaseModal
             <div>
               <div className="font-semibold">
                 {health.status === 'connected' && 'Database Connected & Verified'}
+                {health.status === 'auth_required' && 'Authentication Required'}
                 {health.status === 'permission_denied' && 'Database Permissions Missing (Error 42501)'}
                 {health.status === 'not_configured' && 'Local Storage Mode (Credentials Not Set)'}
                 {health.status === 'error' && 'Connection Error'}
               </div>
               <div className="text-[11px] opacity-80 mt-0.5">
                 {health.status === 'connected' && 'All reads and writes are saving directly to Supabase cloud.'}
-                {health.status === 'permission_denied' && 'Supabase is reachable, but Postgres requires GRANT privileges for anon role.'}
+                {health.status === 'auth_required' && 'Sign in with your account email and password to sync with Supabase.'}
+                {health.status === 'permission_denied' && 'Supabase is reachable, but Postgres RLS/privileges are missing for your authenticated account.'}
                 {health.status === 'not_configured' && 'Sessions are stored in your browser local storage.'}
                 {health.status === 'error' && (health.message || 'Check project URL and API key.')}
               </div>
@@ -198,7 +191,7 @@ export function SupabaseModal({ isOpen, onClose, onStatusChange }: SupabaseModal
               </a>
             </div>
             <p className="text-[11px] text-zinc-300 leading-relaxed">
-              PostgreSQL requires table privileges for PostgREST API roles (<code className="text-rose-300">anon</code>, <code className="text-rose-300">authenticated</code>). Click below to copy the fix and run it in your Supabase dashboard:
+              PostgreSQL requires authenticated table privileges and owner RLS policies for <code className="text-rose-300">authenticated</code>. Click below to copy the SQL and run it in your Supabase dashboard:
             </p>
             <div className="relative">
               <pre className="bg-zinc-950 border border-zinc-800 rounded-lg p-3 text-[11px] font-mono text-zinc-300 overflow-x-auto max-h-36">

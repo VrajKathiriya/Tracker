@@ -15,16 +15,6 @@ import { deleteStudySession, getSessionSeconds } from '@/lib/storage';
 import { DAILY_BLOCKS } from '@/lib/roadmap-data';
 import { StudyLogModal } from './StudyLogModal';
 
-const HEATMAP_LEVELS = [
-  { minHours: 7, cellClass: 'bg-emerald-300 text-zinc-950 font-bold', swatchClass: 'bg-emerald-300', label: '7h+' },
-  { minHours: 6, cellClass: 'bg-emerald-400 text-zinc-950 font-bold', swatchClass: 'bg-emerald-400', label: '6h - 7h' },
-  { minHours: 5, cellClass: 'bg-emerald-500 text-zinc-950 font-semibold', swatchClass: 'bg-emerald-500', label: '5h - 6h' },
-  { minHours: 4, cellClass: 'bg-emerald-700 text-emerald-50 font-medium', swatchClass: 'bg-emerald-700', label: '4h - 5h' },
-  { minHours: 2, cellClass: 'bg-emerald-800 text-emerald-200', swatchClass: 'bg-emerald-800', label: '2h - 4h' },
-  { minHours: 1, cellClass: 'bg-emerald-900/80 text-emerald-300', swatchClass: 'bg-emerald-900/80', label: '1h - 2h' },
-  { minHours: 0, cellClass: 'bg-emerald-950/70 border border-emerald-900/50 text-emerald-400', swatchClass: 'bg-emerald-950/70 border border-emerald-900/50', label: '< 1h' },
-] as const;
-
 const CATEGORY_BADGE_MAP: Record<StudyCategory, { label: string; className: string }> = {
   dsa: { label: 'DSA', className: 'bg-amber-500/10 text-amber-400 border border-amber-500/20' },
   system_design: { label: 'Sys Design', className: 'bg-blue-500/10 text-blue-400 border border-blue-500/20' },
@@ -177,9 +167,14 @@ export function ActivityCalendar({
   };
 
   const getIntensityClass = (minutes: number) => {
-    if (minutes <= 0) return '';
     const hours = minutes / 60;
-    return HEATMAP_LEVELS.find((lvl) => hours >= lvl.minHours)?.cellClass ?? '';
+    if (hours >= 6) return 'bg-emerald-400 text-zinc-950 font-bold';
+    if (hours >= 5) return 'bg-emerald-500 text-zinc-950 font-semibold';
+    if (hours >= 4) return 'bg-emerald-700 text-emerald-50 font-medium';
+    if (hours >= 2) return 'bg-emerald-800 text-emerald-200';
+    if (hours >= 1) return 'bg-emerald-900/80 text-emerald-300';
+    if (hours > 0) return 'bg-emerald-950/70 border border-emerald-900/50 text-emerald-400';
+    return '';
   };
 
   const handleDeleteSession = async (id: string) => {
@@ -324,13 +319,12 @@ export function ActivityCalendar({
             <span>Less</span>
             <div className="flex items-center gap-1">
               <span className="w-2.5 h-2.5 rounded bg-zinc-950 border border-zinc-800" title="0h" />
-              {[...HEATMAP_LEVELS].reverse().map((lvl) => (
-                <span
-                  key={lvl.label}
-                  className={`w-2.5 h-2.5 rounded ${lvl.swatchClass}`}
-                  title={lvl.label}
-                />
-              ))}
+              <span className="w-2.5 h-2.5 rounded bg-emerald-950/70 border border-emerald-900/50" title="< 1h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-900/80" title="1h - 2h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-800" title="2h - 4h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-700" title="4h - 5h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-500" title="5h - 6h" />
+              <span className="w-2.5 h-2.5 rounded bg-emerald-400" title="6h+" />
             </div>
             <span>More</span>
           </div>

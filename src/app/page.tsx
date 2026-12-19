@@ -303,7 +303,7 @@ export default function Home() {
         onSignOut={authState === 'authenticated' ? handleSignOut : undefined}
       />
 
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6">
+      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-6">
         {isLoading ? (
           <div className="flex items-center justify-center min-h-[50vh]">
             <div className="flex flex-col items-center gap-3">

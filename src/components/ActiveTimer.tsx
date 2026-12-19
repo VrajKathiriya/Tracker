@@ -17,6 +17,7 @@ import { DAILY_BLOCKS, DailyBlockConfig } from '@/lib/roadmap-data';
 import { StudySession } from '@/lib/types';
 import { saveStudySession, updateStudySession, getSessionSeconds } from '@/lib/storage';
 import { ActiveTab } from './Navbar';
+import { SUBJECT_CARDS, getCategoryHours } from './HoursAnalytics';
 
 interface ActiveTimerProps {
   sessions: StudySession[];
@@ -266,26 +267,66 @@ export function ActiveTimer({ sessions, onSessionLogged, onNavigateTab }: Active
     }
   };
 
-  return (
-    <div className="bg-zinc-900 border border-zinc-800 rounded-xl p-5 sm:p-6 text-zinc-100">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-3.5 border-b border-zinc-800">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-1 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
-              <Clock className="w-3.5 h-3.5" />
-            </span>
-            <h2 className="text-sm font-semibold text-white">Focus Stopwatch</h2>
-            {isActive && (
-              <span className="flex items-center gap-1.5 text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded">
-                <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Tracking Practice
+  const renderSubjectTotals = (variant: 'desktop' | 'mobile') => {
+    const isDesktop = variant === 'desktop';
+    return (
+      <div
+        className={
+          isDesktop
+            ? 'hidden md:flex flex-wrap items-center justify-end gap-1.5'
+            : 'grid grid-cols-3 gap-2 mt-3.5 md:hidden'
+        }
+      >
+        {SUBJECT_CARDS.map((card) => {
+          const worked = getCategoryHours(sessions, card.category).toFixed(1);
+          return (
+            <div
+              key={card.category}
+              className={`${isDesktop ? 'px-2.5 py-1' : 'px-2.5 py-2'} bg-zinc-950 border border-zinc-800/80 rounded-lg text-center`}
+              title={`${card.label}: ${worked}h / ${card.targetHours}h`}
+            >
+              <span
+                className={`block leading-tight ${card.colorClass} font-medium whitespace-nowrap ${
+                  isDesktop ? 'text-[9.5px]' : 'text-[10.5px]'
+                }`}
+              >
+                {card.shortLabel}
               </span>
-            )}
-          </div>
-          <p className="text-xs text-zinc-400 mt-1">
-            Counts your daily accumulated practice for each block. Pausing saves a session and keeps your total time.
-          </p>
+              <div
+                className={`font-mono mt-0.5 whitespace-nowrap leading-tight ${
+                  isDesktop ? 'text-[11px]' : 'text-xs'
+                }`}
+              >
+                <span className="font-bold text-white">{worked}</span>
+                <span className={`${isDesktop ? 'text-[9.5px]' : 'text-[10px]'} text-zinc-500`}>
+                  /{card.targetHours}h
+                </span>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    );
+  };
+
+  return (
+    <div className="bg-zinc-900 border border-zinc-800 rounded-xl px-5 pt-3.5 pb-5 sm:px-6 sm:pt-3.5 sm:pb-5 text-zinc-100">
+      {/* Header */}
+      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-3.5 border-b border-zinc-800">
+        <div className="flex items-center gap-2 shrink-0">
+          <span className="p-1 rounded bg-zinc-800 text-zinc-300 border border-zinc-700">
+            <Clock className="w-3.5 h-3.5" />
+          </span>
+          <h2 className="text-sm font-semibold text-white">Focus Stopwatch</h2>
+          {isActive && (
+            <span className="flex items-center gap-1.5 text-[10px] font-medium bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 px-2 py-0.5 rounded">
+              <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" /> Tracking Practice
+            </span>
+          )}
         </div>
+
+        {/* Cumulative Total Hours Till Now per Subject (Desktop header) */}
+        {renderSubjectTotals('desktop')}
       </div>
 
       {/* 4 Daily Blocks Selector with Conic Progress Borders */}
@@ -371,7 +412,7 @@ export function ActiveTimer({ sessions, onSessionLogged, onNavigateTab }: Active
       </div>
 
       {/* Stopwatch Display */}
-      <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-5 text-center my-3">
+      <div className="bg-zinc-950 border border-zinc-800 rounded-xl p-5 text-center mt-3">
         <div className="text-xs text-zinc-400 mb-1">
           {selectedBlock.title} — {selectedBlock.description}
         </div>
@@ -470,6 +511,9 @@ export function ActiveTimer({ sessions, onSessionLogged, onNavigateTab }: Active
           </div>
         )}
       </div>
+
+      {/* Cumulative Total Hours Till Now per Subject (Mobile below stopwatch) */}
+      {renderSubjectTotals('mobile')}
 
       {/* Optional Notes Modal (Triggered automatically on Pause) */}
       {justLoggedSession && (

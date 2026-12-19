@@ -15,12 +15,19 @@ const WEEKLY_TARGET_HOURS = 40;
 const MONTHLY_TARGET_HOURS = 160;
 const GRAND_TARGET_HOURS = 1760;
 
-const SUBJECT_CARDS: { category: StudyCategory; label: string; colorClass: string; planText: string }[] = [
-  { category: 'dsa', label: 'DSA (Python)', colorClass: 'text-amber-400', planText: 'Plan: 18h (P1)' },
-  { category: 'system_design', label: 'System Design', colorClass: 'text-blue-400', planText: 'Plan: 9h (P1)' },
-  { category: 'applied_ai', label: 'Applied AI', colorClass: 'text-emerald-400', planText: 'Plan: 9h (P1)' },
-  { category: 'core_cs', label: 'Core CS', colorClass: 'text-cyan-400', planText: 'Months 7-10' },
-  { category: 'revision', label: 'Revision / Buffer', colorClass: 'text-purple-400', planText: 'Plan: 4h' },
+export const SUBJECT_CARDS: {
+  category: StudyCategory;
+  label: string;
+  shortLabel: string;
+  colorClass: string;
+  planText: string;
+  targetHours: number;
+}[] = [
+  { category: 'dsa', label: 'DSA (Python)', shortLabel: 'DSA', colorClass: 'text-amber-400', planText: 'Plan: 18h (P1)', targetHours: 609 },
+  { category: 'system_design', label: 'System Design', shortLabel: 'Sys Design', colorClass: 'text-blue-400', planText: 'Plan: 9h (P1)', targetHours: 440 },
+  { category: 'applied_ai', label: 'Applied AI', shortLabel: 'Applied AI', colorClass: 'text-emerald-400', planText: 'Plan: 9h (P1)', targetHours: 297 },
+  { category: 'core_cs', label: 'Core CS', shortLabel: 'Core CS', colorClass: 'text-cyan-400', planText: 'Months 7-10', targetHours: 63 },
+  { category: 'revision', label: 'Revision / Buffer', shortLabel: 'Revision', colorClass: 'text-purple-400', planText: 'Plan: 4h', targetHours: 153 },
 ];
 
 const emptySubscribe = () => () => {};
@@ -54,8 +61,8 @@ function formatWeekRange(mondayKey: string): string {
   return `${fmt(start)} – ${fmt(end)}, ${end.getFullYear()}`;
 }
 
-function getCategoryHours(weekSessions: StudySession[], cat: StudyCategory): number {
-  const mins = weekSessions
+export function getCategoryHours(sessionsList: StudySession[], cat: StudyCategory): number {
+  const mins = sessionsList
     .filter(s => s.category === cat)
     .reduce((acc, s) => acc + s.duration_minutes, 0);
   return mins / 60;

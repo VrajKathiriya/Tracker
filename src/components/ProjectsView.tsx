@@ -19,6 +19,7 @@ import { ProjectMilestone } from '@/lib/types';
 import { updateProjectMilestone } from '@/lib/storage';
 import { getSubmenuBadgeClass, getSubmenuTabClass } from '@/lib/ui-styles';
 import { ResourcesVault } from './ResourcesVault';
+import { LearnhubAiRoadmapView } from './LearnhubAiRoadmapView';
 
 interface ProjectsViewProps {
   projects: ProjectMilestone[];
@@ -95,7 +96,7 @@ const PROJECT_CURATED_RESOURCES: Record<string, { title: string; provider: strin
 };
 
 export function ProjectsView({ projects, onRefresh }: ProjectsViewProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'projects' | 'resources'>('projects');
+  const [activeSubTab, setActiveSubTab] = useState<'projects' | 'resources' | 'learnhub_roadmap'>('projects');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [githubUrl, setGithubUrl] = useState('');
   const [demoUrl, setDemoUrl] = useState('');
@@ -163,11 +164,25 @@ export function ProjectsView({ projects, onRefresh }: ProjectsViewProps) {
               10 Steps
             </span>
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('learnhub_roadmap')}
+            className={getSubmenuTabClass(activeSubTab === 'learnhub_roadmap')}
+          >
+            <Sparkles className="w-4 h-4" />
+            <span>AlgorithmXlr8 AI Roadmap</span>
+            <span className={getSubmenuBadgeClass(activeSubTab === 'learnhub_roadmap')}>
+              10 Steps
+            </span>
+          </button>
         </div>
       </div>
 
       {activeSubTab === 'resources' ? (
         <ResourcesVault category="applied_ai" />
+      ) : activeSubTab === 'learnhub_roadmap' ? (
+        <LearnhubAiRoadmapView />
       ) : (
         <>
           {/* Intro Banner */}

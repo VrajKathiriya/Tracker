@@ -22,6 +22,9 @@ import {
   fetchRoadmapGates, 
   fetchProjectMilestones, 
   fetchJobApplications,
+  fetchRoadmapStepProgress,
+  saveRoadmapStepProgress,
+  emptyRoadmapStepProgress,
   clearLocalTrackerCache
 } from '@/lib/storage';
 import { ensureSupabaseConfig, getSupabaseClient, signOutFromSupabase } from '@/lib/supabase';
@@ -35,7 +38,9 @@ import {
   WeeklyReview, 
   RoadmapGate, 
   ProjectMilestone, 
-  JobApplication 
+  JobApplication,
+  RoadmapTrackId,
+  RoadmapStepProgressMap,
 } from '@/lib/types';
 
 export default function Home() {
@@ -56,6 +61,11 @@ export default function Home() {
   const [gates, setGates] = useState<RoadmapGate[]>([]);
   const [projects, setProjects] = useState<ProjectMilestone[]>([]);
   const [applications, setApplications] = useState<JobApplication[]>([]);
+  const [roadmapStepProgress, setRoadmapStepProgress] = useState<RoadmapStepProgressMap>(
+    emptyRoadmapStepProgress
+  );
+  const roadmapStepProgressRef = useRef<RoadmapStepProgressMap>(emptyRoadmapStepProgress());
+  const [roadmapSaveError, setRoadmapSaveError] = useState<string | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -68,6 +78,7 @@ export default function Home() {
         loadedGates,
         loadedProjects,
         loadedApps,
+        loadedStepProgress,
       ] = await Promise.all([
         fetchStudySessions(),
         fetchNeetCodeProgress(),
@@ -76,6 +87,7 @@ export default function Home() {
         fetchRoadmapGates(),
         fetchProjectMilestones(),
         fetchJobApplications(),
+        fetchRoadmapStepProgress(),
       ]);
 
       setSessions(loadedSessions);
@@ -86,6 +98,8 @@ export default function Home() {
       setGates(loadedGates);
       setProjects(loadedProjects);
       setApplications(loadedApps);
+      roadmapStepProgressRef.current = loadedStepProgress;
+      setRoadmapStepProgress(loadedStepProgress);
     } catch (err) {
       console.error('Failed to load roadmap data:', err);
     } finally {
@@ -160,6 +174,42 @@ export default function Home() {
     [updateNeetCodeEntry]
   );
 
+  const handleToggleRoadmapStep = useCallback(
+    async (trackId: RoadmapTrackId, stepId: string) => {
+      setRoadmapSaveError(null);
+      const prevTrackIds = roadmapStepProgressRef.current[trackId] ?? [];
+      const nextCompleted = !prevTrackIds.includes(stepId);
+      const nextTrackIds = nextCompleted
+        ? [...prevTrackIds, stepId]
+        : prevTrackIds.filter((id) => id !== stepId);
+
+      const optimistic: RoadmapStepProgressMap = {
+        ...roadmapStepProgressRef.current,
+        [trackId]: nextTrackIds,
+      };
+      roadmapStepProgressRef.current = optimistic;
+      setRoadmapStepProgress(optimistic);
+
+      const { error } = await saveRoadmapStepProgress(trackId, stepId, nextCompleted);
+      if (error) {
+        const currentIds = roadmapStepProgressRef.current[trackId] ?? [];
+        const revertedIds = nextCompleted
+          ? currentIds.filter((id) => id !== stepId)
+          : currentIds.includes(stepId)
+            ? currentIds
+            : [...currentIds, stepId];
+        const reverted: RoadmapStepProgressMap = {
+          ...roadmapStepProgressRef.current,
+          [trackId]: revertedIds,
+        };
+        roadmapStepProgressRef.current = reverted;
+        setRoadmapStepProgress(reverted);
+        setRoadmapSaveError(error);
+      }
+    },
+    []
+  );
+
   useEffect(() => {
     let active = true;
     let subscription: { unsubscribe: () => void } | null = null;
@@ -174,6 +224,10 @@ export default function Home() {
       setGates([]);
       setProjects([]);
       setApplications([]);
+      const emptyProgress = emptyRoadmapStepProgress();
+      roadmapStepProgressRef.current = emptyProgress;
+      setRoadmapStepProgress(emptyProgress);
+      setRoadmapSaveError(null);
     };
 
     const initApp = async () => {
@@ -359,11 +413,24 @@ export default function Home() {
             )}
 
             {activeTab === 'system_design' && (
-              <SystemDesignView logs={systemDesigns} onRefresh={loadData} />
+              <SystemDesignView
+                logs={systemDesigns}
+                onRefresh={loadData}
+                hldCompletedIds={roadmapStepProgress.learnhub_hld}
+                lldCompletedIds={roadmapStepProgress.learnhub_lld}
+                onToggleRoadmapStep={handleToggleRoadmapStep}
+                roadmapSaveError={roadmapSaveError}
+              />
             )}
 
             {activeTab === 'projects' && (
-              <ProjectsView projects={projects} onRefresh={loadData} />
+              <ProjectsView
+                projects={projects}
+                onRefresh={loadData}
+                aiCompletedIds={roadmapStepProgress.learnhub_ai}
+                onToggleRoadmapStep={handleToggleRoadmapStep}
+                roadmapSaveError={roadmapSaveError}
+              />
             )}
 
             {activeTab === 'gates' && (

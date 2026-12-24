@@ -12,16 +12,24 @@ import {
   FileText,
   ListOrdered,
   BookOpen,
-  Compass
+  Compass,
+  Sparkles,
+  Boxes,
 } from 'lucide-react';
-import { SystemDesignLog, DesignType } from '@/lib/types';
+import { SystemDesignLog, DesignType, RoadmapTrackId } from '@/lib/types';
 import { saveSystemDesignLog } from '@/lib/storage';
 import { getSubmenuBadgeClass, getSubmenuTabClass } from '@/lib/ui-styles';
 import { ResourcesVault } from './ResourcesVault';
+import { LearnhubSdRoadmapView } from './LearnhubSdRoadmapView';
+import { LEARNHUB_HLD_ROADMAP, LEARNHUB_LLD_ROADMAP } from '@/lib/learnhub-sd-roadmap-data';
 
 interface SystemDesignViewProps {
   logs: SystemDesignLog[];
   onRefresh: () => void;
+  hldCompletedIds: string[];
+  lldCompletedIds: string[];
+  onToggleRoadmapStep: (trackId: RoadmapTrackId, stepId: string) => void;
+  roadmapSaveError?: string | null;
 }
 
 const COMMON_DESIGNS = [
@@ -48,8 +56,15 @@ const COMMON_DESIGNS = [
   { name: 'BookMyShow (Movie Ticket Booking)', type: 'LLD', phase: 'Month 7' },
 ];
 
-export function SystemDesignView({ logs, onRefresh }: SystemDesignViewProps) {
-  const [activeSubTab, setActiveSubTab] = useState<'resources' | 'practice'>('resources');
+export function SystemDesignView({
+  logs,
+  onRefresh,
+  hldCompletedIds,
+  lldCompletedIds,
+  onToggleRoadmapStep,
+  roadmapSaveError,
+}: SystemDesignViewProps) {
+  const [activeSubTab, setActiveSubTab] = useState<'resources' | 'hld_roadmap' | 'lld_roadmap' | 'practice'>('hld_roadmap');
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [designType, setDesignType] = useState<DesignType>('HLD');
@@ -102,13 +117,25 @@ export function SystemDesignView({ logs, onRefresh }: SystemDesignViewProps) {
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            onClick={() => setActiveSubTab('resources')}
-            className={getSubmenuTabClass(activeSubTab === 'resources')}
+            onClick={() => setActiveSubTab('hld_roadmap')}
+            className={getSubmenuTabClass(activeSubTab === 'hld_roadmap')}
           >
-            <BookOpen className="w-4 h-4" />
-            <span>Phase-Wise Roadmap &amp; Resources</span>
-            <span className={getSubmenuBadgeClass(activeSubTab === 'resources')}>
+            <Sparkles className="w-4 h-4" />
+            <span>HLD Roadmap</span>
+            <span className={getSubmenuBadgeClass(activeSubTab === 'hld_roadmap')}>
               9 Steps
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('lld_roadmap')}
+            className={getSubmenuTabClass(activeSubTab === 'lld_roadmap')}
+          >
+            <Boxes className="w-4 h-4" />
+            <span>LLD Roadmap</span>
+            <span className={getSubmenuBadgeClass(activeSubTab === 'lld_roadmap')}>
+              6 Steps
             </span>
           </button>
 
@@ -121,6 +148,18 @@ export function SystemDesignView({ logs, onRefresh }: SystemDesignViewProps) {
             <span>Design Practice Log &amp; Checklists</span>
             <span className={getSubmenuBadgeClass(activeSubTab === 'practice')}>
               {logs.length}
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveSubTab('resources')}
+            className={getSubmenuTabClass(activeSubTab === 'resources')}
+          >
+            <BookOpen className="w-4 h-4" />
+            <span>Phase-Wise Roadmap &amp; Resources</span>
+            <span className={getSubmenuBadgeClass(activeSubTab === 'resources')}>
+              9 Steps
             </span>
           </button>
         </div>
@@ -136,6 +175,22 @@ export function SystemDesignView({ logs, onRefresh }: SystemDesignViewProps) {
 
       {activeSubTab === 'resources' ? (
         <ResourcesVault category="system_design" />
+      ) : activeSubTab === 'hld_roadmap' ? (
+        <LearnhubSdRoadmapView
+          key="hld"
+          config={LEARNHUB_HLD_ROADMAP}
+          completedIds={hldCompletedIds}
+          onToggleStepComplete={(stepId) => onToggleRoadmapStep('learnhub_hld', stepId)}
+          saveError={roadmapSaveError}
+        />
+      ) : activeSubTab === 'lld_roadmap' ? (
+        <LearnhubSdRoadmapView
+          key="lld"
+          config={LEARNHUB_LLD_ROADMAP}
+          completedIds={lldCompletedIds}
+          onToggleStepComplete={(stepId) => onToggleRoadmapStep('learnhub_lld', stepId)}
+          saveError={roadmapSaveError}
+        />
       ) : (
         <>
           {/* Header and Stats */}

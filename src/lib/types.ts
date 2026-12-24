@@ -98,6 +98,10 @@ export type ApplicationStatus =
   | 'Offer' 
   | 'Rejected';
 
+export type RoadmapTrackId = 'learnhub_ai' | 'learnhub_hld' | 'learnhub_lld';
+
+export type RoadmapStepProgressMap = Record<RoadmapTrackId, string[]>;
+
 export interface JobApplication {
   id: string;
   created_at: string;

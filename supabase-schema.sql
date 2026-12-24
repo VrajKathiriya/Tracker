@@ -115,6 +115,17 @@ CREATE TABLE IF NOT EXISTS job_applications (
     notes TEXT
 );
 
+-- 8. Learnhub Roadmap Step Completion (AI, HLD, LLD)
+CREATE TABLE IF NOT EXISTS roadmap_step_progress (
+    user_id UUID NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
+    track_id TEXT NOT NULL CHECK (track_id IN ('learnhub_ai', 'learnhub_hld', 'learnhub_lld')),
+    step_id TEXT NOT NULL,
+    is_completed BOOLEAN NOT NULL DEFAULT FALSE,
+    completed_at TIMESTAMPTZ,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, track_id, step_id)
+);
+
 -- Seed initial Gates data
 INSERT INTO roadmap_gates (gate_name, target_month, checklist, contingency_plan)
 VALUES 
@@ -208,7 +219,8 @@ DECLARE
     'weekly_reviews',
     'roadmap_gates',
     'project_milestones',
-    'job_applications'
+    'job_applications',
+    'roadmap_step_progress'
   ];
 BEGIN
   FOREACH v_table IN ARRAY v_tables LOOP

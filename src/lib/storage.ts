@@ -7,7 +7,9 @@ import {
   WeeklyReview, 
   RoadmapGate, 
   ProjectMilestone, 
-  JobApplication 
+  JobApplication,
+  RoadmapTrackId,
+  RoadmapStepProgressMap,
 } from './types';
 import { INITIAL_GATES, INITIAL_PROJECTS } from './roadmap-data';
 import {
@@ -759,4 +761,89 @@ export async function deleteJobApplication(id: string): Promise<void> {
   }
   const existing = getLocal<JobApplication[]>(LOCAL_STORAGE_KEYS.APPLICATIONS, []);
   setLocal(LOCAL_STORAGE_KEYS.APPLICATIONS, existing.filter(a => a.id !== id));
+}
+
+// -------------------------------------------------------------
+// 8. LEARNHUB ROADMAP STEP PROGRESS (Supabase DB only — no localStorage)
+// -------------------------------------------------------------
+export function emptyRoadmapStepProgress(): RoadmapStepProgressMap {
+  return {
+    learnhub_ai: [],
+    learnhub_hld: [],
+    learnhub_lld: [],
+  };
+}
+
+export async function fetchRoadmapStepProgress(): Promise<RoadmapStepProgressMap> {
+  const result = emptyRoadmapStepProgress();
+  const supabase = getSupabaseClient();
+  if (!supabase) return result;
+
+  try {
+    const { data, error } = await supabase
+      .from('roadmap_step_progress')
+      .select('track_id, step_id, is_completed')
+      .eq('is_completed', true);
+
+    if (error) {
+      console.warn(`[Supabase fetchRoadmapStepProgress (${error.code})]: ${error.message}`);
+      return result;
+    }
+
+    if (data) {
+      for (const row of data as Array<{ track_id: RoadmapTrackId; step_id: string; is_completed: boolean }>) {
+        if (row.is_completed && row.track_id in result) {
+          result[row.track_id].push(row.step_id);
+        }
+      }
+    }
+  } catch (err) {
+    console.warn('[Supabase fetchRoadmapStepProgress exception]:', err);
+  }
+
+  return result;
+}
+
+export async function saveRoadmapStepProgress(
+  trackId: RoadmapTrackId,
+  stepId: string,
+  isCompleted: boolean
+): Promise<{ error: string | null }> {
+  const supabase = getSupabaseClient();
+  if (!supabase) {
+    return { error: 'Supabase is not configured. Sign in or connect your database to save progress.' };
+  }
+
+  try {
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
+      return { error: 'Sign in required to save roadmap progress to database.' };
+    }
+
+    const now = new Date().toISOString();
+    const { error } = await supabase
+      .from('roadmap_step_progress')
+      .upsert(
+        {
+          user_id: user.id,
+          track_id: trackId,
+          step_id: stepId,
+          is_completed: isCompleted,
+          completed_at: isCompleted ? now : null,
+          updated_at: now,
+        },
+        { onConflict: 'user_id,track_id,step_id' }
+      );
+
+    if (error) {
+      console.error(`[Supabase saveRoadmapStepProgress (${error.code})]: ${error.message}`);
+      return { error: error.message };
+    }
+
+    return { error: null };
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Failed to save progress to database.';
+    console.error('[Supabase saveRoadmapStepProgress exception]:', err);
+    return { error: msg };
+  }
 }

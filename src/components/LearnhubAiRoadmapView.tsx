@@ -8,9 +8,6 @@ import {
   Compass,
   ChevronDown,
   ChevronUp,
-  ArrowRight,
-  ListOrdered,
-  CheckCircle2,
   Sparkles,
   AlertTriangle,
   BookOpen,
@@ -20,48 +17,28 @@ import {
   LEARNHUB_AI_ROADMAP_META,
   LEARNHUB_AI_ROADMAP_STEPS,
   LEARNHUB_SKIP_LIST,
-  DEFAULT_COMPLETED_STEP_IDS,
   RoadmapChangeType,
 } from '@/lib/learnhub-ai-roadmap-data';
 import { getSubmenuTabClass } from '@/lib/ui-styles';
 
 type ChangeFilter = 'all' | 'new' | 'upgrade' | 'keep';
 
-const STORAGE_KEY = 'learnhub_ai_roadmap_completed_v1';
-
-function readInitialCompleted(): string[] {
-  if (typeof window === 'undefined') return DEFAULT_COMPLETED_STEP_IDS;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (!raw) return DEFAULT_COMPLETED_STEP_IDS;
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? parsed : DEFAULT_COMPLETED_STEP_IDS;
-  } catch {
-    return DEFAULT_COMPLETED_STEP_IDS;
-  }
+interface LearnhubAiRoadmapViewProps {
+  completedIds: string[];
+  onToggleStepComplete: (stepId: string) => void;
+  saveError?: string | null;
 }
 
-export function LearnhubAiRoadmapView() {
-  const [completedIds, setCompletedIds] = useState<string[]>(readInitialCompleted);
+export function LearnhubAiRoadmapView({
+  completedIds,
+  onToggleStepComplete,
+  saveError,
+}: LearnhubAiRoadmapViewProps) {
   const [selectedPhase, setSelectedPhase] = useState<number | 'all'>('all');
   const [changeFilter, setChangeFilter] = useState<ChangeFilter>('all');
   const [searchQuery, setSearchQuery] = useState('');
-  const [showMilestones, setShowMilestones] = useState(true);
-  const [showSkipList, setShowSkipList] = useState(true);
-
-  const toggleCompleted = (stepId: string) => {
-    setCompletedIds((prev) => {
-      const next = prev.includes(stepId)
-        ? prev.filter((id) => id !== stepId)
-        : [...prev, stepId];
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-      } catch {
-        // Ignore storage write errors
-      }
-      return next;
-    });
-  };
+  const [showMilestones, setShowMilestones] = useState(false);
+  const [showSkipList, setShowSkipList] = useState(false);
 
   const orderedSteps = [...LEARNHUB_AI_ROADMAP_STEPS].sort(
     (a, b) => a.stepNumber - b.stepNumber
@@ -105,7 +82,6 @@ export function LearnhubAiRoadmapView() {
       step.title.toLowerCase().includes(q) ||
       step.description.toLowerCase().includes(q) ||
       step.primaryCourseName.toLowerCase().includes(q) ||
-      step.vsOldRoadmap.toLowerCase().includes(q) ||
       step.tags.some((t) => t.toLowerCase().includes(q)) ||
       step.moduleLinks.some((m) => m.label.toLowerCase().includes(q));
     return matchesPhase && matchesChange && matchesQuery;
@@ -222,12 +198,18 @@ export function LearnhubAiRoadmapView() {
             </div>
           </div>
           <div className="p-2.5 rounded-lg bg-zinc-950/70 border border-zinc-800/80 col-span-2 sm:col-span-1">
-            <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium">Checkboxes</div>
-            <div className="text-[11px] font-medium text-zinc-300 mt-1">
-              Saved in this browser
+            <div className="text-[10px] uppercase tracking-wider text-zinc-400 font-medium">Progress</div>
+            <div className="text-[11px] font-medium text-emerald-300 mt-1">
+              Synced to DB
             </div>
           </div>
         </div>
+
+        {saveError && (
+          <div className="p-2.5 rounded-lg bg-rose-950/40 border border-rose-800/60 text-xs text-rose-200">
+            Could not save progress to database: {saveError}
+          </div>
+        )}
 
         {/* Phase Milestones */}
         {showMilestones && (
@@ -253,59 +235,6 @@ export function LearnhubAiRoadmapView() {
             ))}
           </div>
         )}
-      </div>
-
-      {/* Horizontal Step Sequence Bar */}
-      <div className="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4 space-y-2.5">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2 text-xs font-semibold text-white">
-            <ListOrdered className="w-4 h-4 text-emerald-400" />
-            <span>Your SDE-First AI Sequence (Check Off Steps as You Finish)</span>
-          </div>
-          <span className="text-[11px] text-zinc-400 font-mono">
-            {LEARNHUB_AI_ROADMAP_META.trackStats}
-          </span>
-        </div>
-
-        <p className="text-xs text-zinc-400 leading-relaxed">
-          Green = completed, <strong className="text-orange-300">orange = current step in progress</strong> (automatically moves to the next unchecked step). Focus stays on <strong className="text-zinc-200">DSA, HLD &amp; LLD</strong> — these 10 steps give you two strong, defensible resume projects without drowning in deep ML.
-        </p>
-
-        <div
-          className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 text-xs font-mono"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {orderedSteps.map((step, i) => {
-            const isCompleted = completedSet.has(step.id);
-            const isInProgress = step.id === inProgressStepId;
-
-            return (
-              <React.Fragment key={step.id}>
-                <button
-                  type="button"
-                  onClick={() => setSelectedPhase(step.phaseNumber)}
-                  className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition whitespace-nowrap cursor-pointer shrink-0 ${
-                    isCompleted
-                      ? 'bg-emerald-950/50 border-emerald-600/50 text-emerald-300'
-                      : isInProgress
-                        ? 'bg-orange-950/55 border-orange-500/65 text-orange-200 font-semibold'
-                        : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-white'
-                  }`}
-                  title={`${step.title}`}
-                >
-                  <span className="text-[10px] px-1 rounded bg-zinc-900/70">
-                    #{String(step.stepNumber).padStart(2, '0')}
-                  </span>
-                  {isCompleted && <CheckCircle2 className="w-3 h-3 shrink-0" />}
-                  <span className="truncate max-w-[140px] text-[11px]">{step.title}</span>
-                </button>
-                {i < orderedSteps.length - 1 && (
-                  <ArrowRight className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
-                )}
-              </React.Fragment>
-            );
-          })}
-        </div>
       </div>
 
       {/* Filters & Search */}
@@ -412,7 +341,7 @@ export function LearnhubAiRoadmapView() {
                             <input
                               type="checkbox"
                               checked={isCompleted}
-                              onChange={() => toggleCompleted(step.id)}
+                              onChange={() => onToggleStepComplete(step.id)}
                               className="h-4 w-4 rounded border-zinc-600 bg-zinc-950 accent-emerald-500 cursor-pointer"
                             />
                             <span className={`text-[11px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${statusBadgeClass}`}>
@@ -439,12 +368,6 @@ export function LearnhubAiRoadmapView() {
                           {step.primaryCourseName}{' '}
                           <span className="text-zinc-500">• {step.lessonScope}</span>
                         </div>
-                      </div>
-
-                      {/* Diff vs Old Roadmap */}
-                      <div className="p-2.5 rounded-lg bg-zinc-950/90 border border-zinc-800 text-[11px] leading-relaxed text-zinc-300">
-                        <span className="font-semibold text-zinc-200">vs Original 10-Step: </span>
-                        {step.vsOldRoadmap}
                       </div>
 
                       {/* Sequence Callout */}
@@ -515,22 +438,6 @@ export function LearnhubAiRoadmapView() {
                           <ExternalLink className="w-3 h-3 text-zinc-500 group-hover:text-indigo-400 shrink-0 mt-1" />
                         </a>
                       )}
-
-                      {/* Before / Next */}
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-[11px] bg-zinc-950/80 border border-zinc-800/80 rounded-lg p-2.5">
-                        <div>
-                          <span className="text-zinc-500 font-medium block text-[10px] uppercase tracking-wider">
-                            Before this:
-                          </span>
-                          <span className="text-zinc-300 font-medium">{step.prerequisite}</span>
-                        </div>
-                        <div>
-                          <span className="text-zinc-500 font-medium block text-[10px] uppercase tracking-wider">
-                            Next step:
-                          </span>
-                          <span className="text-emerald-400 font-medium">{step.nextStep}</span>
-                        </div>
-                      </div>
 
                       {/* Why It Matters */}
                       <div className="p-2.5 bg-zinc-950/90 border border-zinc-800/80 rounded-lg text-[11px] text-zinc-400 leading-relaxed">

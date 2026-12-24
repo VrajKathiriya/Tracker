@@ -9,8 +9,6 @@ import {
   Compass, 
   ChevronDown, 
   ChevronUp, 
-  ArrowRight,
-  ListOrdered,
   Sparkles,
   Layers,
   CheckCircle2
@@ -145,61 +143,6 @@ export function ResourcesVault({ category }: ResourcesVaultProps) {
             ))}
           </div>
         )}
-      </div>
-
-      {/* Quick Visual Sequence Breadcrumb (Zero-to-Hero Roadmap) */}
-      <div className="bg-zinc-900/70 border border-zinc-800 rounded-xl p-4 space-y-2.5">
-        <div className="flex items-center justify-between">
-          <div className="flex items-center gap-2 text-xs font-semibold text-white">
-            <ListOrdered className="w-4 h-4 text-emerald-400" />
-            <span>Strict Step-by-Step Learning Sequence (Follow in Order)</span>
-          </div>
-          <span className="text-[11px] text-zinc-400">
-            {category === 'applied_ai' ? '10 Step AI Curriculum' : '9 Step System Design Curriculum'}
-          </span>
-        </div>
-
-        <p className="text-xs text-zinc-400 leading-relaxed">
-          {category === 'applied_ai' ? (
-            <>
-              New to AI? Follow this exact order: start with <strong className="text-emerald-300">Step 01 (Karpathy)</strong> on Day 1 for pure intuition, then learn <strong className="text-zinc-200">Step 02 (Embeddings)</strong>, set up <strong className="text-zinc-200">Step 03 (FastAPI)</strong>, and build <strong className="text-indigo-300">Project 1</strong> with Step 04. Do not jump to agents until Phase 1 is done!
-            </>
-          ) : (
-            <>
-              Start with <strong className="text-blue-300">Step 01 (Hello Interview)</strong> to learn how 45-minute interviews are structured. Next, master core components with <strong className="text-zinc-200">Step 02 (System Design Primer)</strong> before tackling <strong className="text-zinc-200">DDIA</strong> in Phase 2.
-            </>
-          )}
-        </p>
-
-        {/* Horizontal Visual Progression Scroll (Scrollable without visible scrollbar) */}
-        <div 
-          className="flex items-center gap-2 overflow-x-auto pb-1 pt-1 text-xs font-mono no-scrollbar scrollbar-none"
-          style={{ scrollbarWidth: 'none', msOverflowStyle: 'none' }}
-        >
-          {allResources.map((res, i) => (
-            <React.Fragment key={res.id}>
-              <button
-                onClick={() => setSelectedPhase(res.phaseNumber)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border transition whitespace-nowrap cursor-pointer shrink-0 ${
-                  res.stepNumber === 1
-                    ? 'bg-emerald-950/60 border-emerald-600/60 text-emerald-300 font-bold'
-                    : 'bg-zinc-950 border-zinc-800 text-zinc-300 hover:border-zinc-700 hover:text-white'
-                }`}
-                title={`${res.orderAdvice} - ${res.title}`}
-              >
-                <span className={`text-[10px] px-1 rounded ${
-                  res.stepNumber === 1 ? 'bg-emerald-500/20 text-emerald-300' : 'bg-zinc-800 text-zinc-400'
-                }`}>
-                  #{String(res.stepNumber).padStart(2, '0')}
-                </span>
-                <span className="truncate max-w-[140px] text-[11px]">{res.title}</span>
-              </button>
-              {i < allResources.length - 1 && (
-                <ArrowRight className="w-3.5 h-3.5 text-zinc-600 shrink-0" />
-              )}
-            </React.Fragment>
-          ))}
-        </div>
       </div>
 
       {/* Phase Selection Tabs & Search Bar */}

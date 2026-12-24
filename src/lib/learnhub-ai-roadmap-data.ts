@@ -21,10 +21,7 @@ export interface LearnhubRoadmapStep {
   timing: string;
   changeType: RoadmapChangeType;
   changeLabel: string;
-  vsOldRoadmap: string;
   orderAdvice: string;
-  prerequisite: string;
-  nextStep: string;
   title: string;
   primaryCourseName: string;
   primaryUrl: string;
@@ -46,8 +43,6 @@ export interface LearnhubSkipItem {
 }
 
 export const LEARNHUB_AI_TRACK_URL = 'https://learnhub-devcourses.vercel.app/tracks/ai-engineer';
-
-export const DEFAULT_COMPLETED_STEP_IDS = ['lh-step-01', 'lh-step-02'];
 
 export const LEARNHUB_AI_ROADMAP_META = {
   title: 'AlgorithmXlr8 (Learnhub) SDE-First AI Roadmap',
@@ -109,10 +104,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Day 1 • 1 Hour',
     changeType: 'keep',
     changeLabel: 'Keep as-is',
-    vsOldRoadmap: 'Old Step 01 (Karpathy 1-hr intro) stays as-is. No need to repeat LLM theory courses on Learnhub.',
     orderAdvice: 'Watch Karpathy once for mental models (already done). Use the Learnhub link only as a quick written refresher before interviews.',
-    prerequisite: 'None.',
-    nextStep: 'Step 02: Transformers & embedding intuition.',
     title: 'LLM Mental Model (Pretraining, Tokenization & RLHF)',
     primaryCourseName: 'Deep Learning Fundamentals · LLMs',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-deep-learning/large-language-models-llms/tokenization',
@@ -143,10 +135,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Week 1 • Days 2–4',
     changeType: 'keep',
     changeLabel: 'Keep as-is',
-    vsOldRoadmap: 'Old Step 02 (3Blue1Brown Transformers) stays intact — best visual intuition anywhere.',
     orderAdvice: 'Keep your 3Blue1Brown intuition; skip CNNs/RNNs/math proofs. Only glance at Learnhub if you want written revision notes.',
-    prerequisite: 'Step 01.',
-    nextStep: 'Step 03: FastAPI Advanced Docs + Learnhub production modules.',
     title: 'Attention, Transformers & Embedding Space Intuition',
     primaryCourseName: 'Deep Learning · Attention & Transformers',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-deep-learning/attention-mechanism/why-attention',
@@ -187,10 +176,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Weeks 1–2 • Skip Basics',
     changeType: 'keep_upgrade',
     changeLabel: 'Keep + Upgrade',
-    vsOldRoadmap: 'Updated for your progress: you finished FastAPI Basic User Guide — skip ALL basic CRUD modules on Learnhub and focus strictly on Advanced/Production topics for AI APIs.',
     orderAdvice: 'In FastAPI Advanced Docs, read ONLY Lifespan Events, Custom/StreamingResponse, Settings & Env Vars, and Async Tests (skip WSGI, Templates, Sub-Apps, Callbacks). Pair with the 37 Learnhub lessons below.',
-    prerequisite: 'FastAPI Basic User Guide (done) & Steps 01–02.',
-    nextStep: 'Step 04: Prompting, Structured Outputs & Function Calling.',
     title: 'FastAPI Advanced & Production Essentials (Skip Basics!)',
     primaryCourseName: 'FastAPI · Advanced & Production Only',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-fastapi/streaming/streamingresponse',
@@ -256,10 +242,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Weeks 3–4 • Bridge to RAG',
     changeType: 'new',
     changeLabel: 'New Addition',
-    vsOldRoadmap: 'Still a must-add gap from the old 10-step plan — but trimmed from ~100 lessons to 59 core lessons (skip Anthropic/Gemini SDK duplication and niche prompt tricks).',
     orderAdvice: 'Pick ONE model provider SDK (OpenAI APIs below, or Gemini/Anthropic if you prefer) and master structured JSON outputs, system/RAG prompts, and function calling before frameworks.',
-    prerequisite: 'Step 03 (FastAPI streaming & async).',
-    nextStep: 'Step 05: Practical Production RAG (Build Project 1).',
     title: 'Prompting, Context, Structured Outputs & Function Calling',
     primaryCourseName: 'Prompting & APIs (Core Subset)',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-prompting-apis',
@@ -309,10 +292,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Months 2–3 • Build Project 1',
     changeType: 'upgrade',
     changeLabel: 'Upgraded',
-    vsOldRoadmap: 'Better than 1 short LlamaIndex course, but pruned for SDE-first: dropped Graph RAG, CRAG/Self-RAG, multi-modal RAG, layout parsing, and ANN math proofs.',
     orderAdvice: 'Build Project 1 (Document Q&A RAG) WHILE going through these modules. Ship hybrid search (BM25 + dense), cross-encoder reranking, citations, and a 50–100 Q eval score.',
-    prerequisite: 'Steps 03 & 04.',
-    nextStep: 'Phase 2: Step 06 (Agent Fundamentals & Workflow Patterns).',
     title: 'Practical Production RAG & Retrieval Metrics (Project 1)',
     primaryCourseName: 'RAG & Vector Search (Core Subset)',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-rag-vector-search',
@@ -383,10 +363,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Month 4 • Before LangGraph',
     changeType: 'keep_upgrade',
     changeLabel: 'Keep + Upgrade',
-    vsOldRoadmap: 'Keeps Anthropic’s 20-min guide (old Step 06) and adds just 31 core single-agent/workflow lessons — skipped multi-agent swarms and long-horizon deep agents.',
     orderAdvice: 'Read Anthropic’s guide first, then skim these 6 compact modules so you can explain why a deterministic workflow often beats an autonomous agent loop.',
-    prerequisite: 'Completed Phase 1 (Project 1 v1 deployed).',
-    nextStep: 'Step 07: LangGraph essentials (Build Project 2).',
     title: 'Agent Fundamentals & Workflow Patterns (First Principles)',
     primaryCourseName: 'AI Agents & Tool Calling (Core Subset)',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-agent-patterns',
@@ -442,10 +419,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Months 4–5 • Build Project 2',
     changeType: 'upgrade',
     changeLabel: 'Upgraded',
-    vsOldRoadmap: 'Replaces old Step 07 (HF Agents Course) with strictly the 9 LangGraph modules Project 2 needs — trimmed from 180+ down to 78 lessons (no multi-agent, subgraphs, K8s, or durable execution).',
     orderAdvice: 'Build Project 2 (Tool-Using CRM Agent) while studying this. Focus on Text-to-SQL read-only guardrails, checkpointing, and human-in-the-loop interrupt() before any DB write.',
-    prerequisite: 'Step 06 (Agent patterns).',
-    nextStep: 'Step 08: Practical MCP — wrap 1 CRM tool as an MCP server.',
     title: 'Stateful Agents with LangGraph (Build Project 2)',
     primaryCourseName: 'LangGraph (Project 2 Subset)',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-langgraph',
@@ -516,10 +490,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Month 5 • 1 Working Server',
     changeType: 'upgrade',
     changeLabel: 'Upgraded',
-    vsOldRoadmap: 'Replaces reading raw JSON-RPC specs alone (old Step 08), trimmed from 146 down to 44 practical lessons — skip custom clients, K8s, A2A, and protocol internals.',
     orderAdvice: 'Wrap Project 2’s read-only CRM lookup as 1 working FastMCP server (add it as a bullet on your resume). Do not go deeper than this unless applying to AI platform teams.',
-    prerequisite: 'Step 07 (Working tool-calling agent).',
-    nextStep: 'Step 09: Pragmatic Evals, Langfuse & Core LLM Latency.',
     title: 'Practical MCP: Build 1 Working FastMCP Server',
     primaryCourseName: 'MCP (Practical Server Subset)',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-mcp',
@@ -575,10 +546,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Month 7 • Metrics for Resume',
     changeType: 'keep_upgrade',
     changeLabel: 'Keep + Upgrade',
-    vsOldRoadmap: 'Combines old Step 09 (Langfuse) + Step 10 (Hamel Evals) + the tiny 11-lesson LLMOps course. Dropped AgentOps, cost-ops deep dives, EU AI Act, fairness & compliance courses.',
     orderAdvice: 'Follow Hamel Husain + Langfuse hands-on to get real resume metrics (hit rate, P95 latency, cost/query). Skim all 11 LLMOps lessons in one sitting for interview polish.',
-    prerequisite: 'Projects 1 & 2 working end-to-end.',
-    nextStep: 'Step 10: AI Security Guardrails & Project-Scale System Design.',
     title: 'Pragmatic Evals, Observability & Core LLM Latency',
     primaryCourseName: 'Deployment & LLMOps + Eval Subset',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-deployment-llmops',
@@ -644,10 +612,7 @@ export const LEARNHUB_AI_ROADMAP_STEPS: LearnhubRoadmapStep[] = [
     timing: 'Month 8 • Defend Your Projects',
     changeType: 'new',
     changeLabel: 'New Addition',
-    vsOldRoadmap: 'Merged & heavily trimmed from 210+ down to 52 high-ROI lessons — ONLY the security & scaling questions interviewers actually ask when digging into Projects 1 & 2.',
     orderAdvice: 'Use these to prepare for follow-ups like "How do you stop prompt injection / SQL injection?" and "How would you scale your RAG app to 10M docs?". Skip full AI infra/MLOps tracks.',
-    prerequisite: 'Projects 1 & 2 deployed with evals & tracing.',
-    nextStep: 'Phase 4: 20-minute spoken walkthroughs of Projects 1 & 2 + SDE interview loops!',
     title: 'AI Security Guardrails & Project-Scale System Design',
     primaryCourseName: 'Security + System Design for AI (Project Subset)',
     primaryUrl: 'https://learnhub-devcourses.vercel.app/ai-security/ai-llm-security/owasp-top-10-for-llm-applications',

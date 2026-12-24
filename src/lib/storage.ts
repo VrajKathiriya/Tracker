@@ -22,6 +22,7 @@ import {
   STRIVER_A2Z_PROBLEMS,
 } from './striver-a2z-data';
 import { DSA_31_PROBLEMS } from './dsa-31-data';
+import { RISINGBRAIN_PWS_PROBLEMS } from './risingbrain-pws-data';
 
 const LOCAL_STORAGE_KEYS = {
   SESSIONS: 'roadmap_sessions',
@@ -232,12 +233,13 @@ export async function deleteStudySession(id: string): Promise<void> {
 }
 
 // -------------------------------------------------------------
-// 2. DSA CHECKLIST PROGRESS (NeetCode 150/250, Striver A2Z & DSA-31 synced via problems_log)
+// 2. DSA CHECKLIST PROGRESS (NeetCode 150/250, Striver A2Z, DSA-31 & Pattern Wise synced via problems_log)
 // -------------------------------------------------------------
 const ALL_DSA_PROBLEMS: NeetCodeProblem[] = [
   ...NEETCODE_250_PROBLEMS,
   ...STRIVER_A2Z_PROBLEMS,
   ...DSA_31_PROBLEMS,
+  ...RISINGBRAIN_PWS_PROBLEMS,
 ];
 
 function resolveProblemRowUuid(problem: NeetCodeProblem): string {

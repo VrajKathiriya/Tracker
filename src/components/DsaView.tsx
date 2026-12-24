@@ -10,11 +10,17 @@ import {
 } from '@/lib/neetcode-data';
 import { STRIVER_A2Z_PROBLEMS, STRIVER_A2Z_TOPICS } from '@/lib/striver-a2z-data';
 import { DSA_31_PROBLEMS, DSA_31_TOPICS } from '@/lib/dsa-31-data';
+import { RISINGBRAIN_PWS_PROBLEMS, RISINGBRAIN_PWS_TOPICS } from '@/lib/risingbrain-pws-data';
 import { NeetCodeProgressMap } from '@/lib/types';
 import { getSubmenuBadgeClass, getSubmenuTabClass } from '@/lib/ui-styles';
 import { NeetCodeSheetView } from './NeetCodeSheetView';
 
-export type DsaSheetId = 'neetcode150' | 'neetcode250' | 'striver_a2z' | 'dsa31';
+export type DsaSheetId =
+  | 'neetcode150'
+  | 'neetcode250'
+  | 'striver_a2z'
+  | 'dsa31'
+  | 'risingbrain_pws';
 
 interface DsaSheetConfig {
   id: DsaSheetId;
@@ -50,6 +56,12 @@ const DSA_SHEETS: DsaSheetConfig[] = [
     topics: DSA_31_TOPICS,
     mode: 'division',
   },
+  {
+    id: 'risingbrain_pws',
+    label: 'Pattern Wise Sheet',
+    problems: RISINGBRAIN_PWS_PROBLEMS,
+    topics: RISINGBRAIN_PWS_TOPICS,
+  },
 ];
 
 interface DsaViewProps {
@@ -73,6 +85,7 @@ export function DsaView({
       neetcode250: 0,
       striver_a2z: 0,
       dsa31: 0,
+      risingbrain_pws: 0,
     };
     for (const sheet of DSA_SHEETS) {
       counts[sheet.id] = sheet.problems.filter((p) =>

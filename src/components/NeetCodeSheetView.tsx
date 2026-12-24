@@ -10,6 +10,7 @@ import {
   ExternalLink,
   FileText,
   Lock,
+  PlayCircle,
   RotateCw,
   Save,
   Search,
@@ -829,6 +830,19 @@ export function NeetCodeSheetView({
                                     <Lock className="w-2.5 h-2.5" />
                                     <span className="hidden sm:inline">Premium</span>
                                   </span>
+                                )}
+
+                                {problem.videoUrl && (
+                                  <a
+                                    href={problem.videoUrl}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="inline-flex items-center justify-center w-6 h-6 rounded-md text-zinc-500 hover:text-rose-400 hover:bg-rose-500/10 transition shrink-0"
+                                    title="Watch walkthrough video"
+                                    aria-label={`Watch walkthrough video for ${problem.title}`}
+                                  >
+                                    <PlayCircle className="w-3.5 h-3.5" />
+                                  </a>
                                 )}
                               </div>
 

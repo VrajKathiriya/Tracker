@@ -37,6 +37,7 @@ export interface NeetCodeProblem {
   slug: string;
   url?: string;
   approachUrl?: string;
+  videoUrl?: string;
   rowUuid?: string;
   isPremium?: boolean;
   isLearning?: boolean;

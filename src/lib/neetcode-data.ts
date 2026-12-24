@@ -25,14 +25,18 @@ export type NeetCodeTopic = (typeof NEETCODE_TOPICS)[number];
 
 export interface NeetCodeProblem {
   id: string;
+  rowKey?: string; // Unique per rendered row when a sheet repeats the same problem ID
   number: number; // 1..N canonical sequence within the active sheet
   lcNumber?: number; // LeetCode problem number when available
   title: string;
   topic: string;
   subtopic?: string;
+  division?: 1 | 2 | 3; // Optional division bucket for division-wise sheets (e.g. DSA-31)
   difficulty: ProblemDifficulty;
+  leetcodeDifficulty?: ProblemDifficulty; // Official LeetCode difficulty when available in division-wise sheets
   slug: string;
   url?: string;
+  approachUrl?: string;
   rowUuid?: string;
   isPremium?: boolean;
   isLearning?: boolean;

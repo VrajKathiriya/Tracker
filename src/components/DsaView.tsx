@@ -9,17 +9,19 @@ import {
   NeetCodeProblem,
 } from '@/lib/neetcode-data';
 import { STRIVER_A2Z_PROBLEMS, STRIVER_A2Z_TOPICS } from '@/lib/striver-a2z-data';
+import { DSA_31_PROBLEMS, DSA_31_TOPICS } from '@/lib/dsa-31-data';
 import { NeetCodeProgressMap } from '@/lib/types';
 import { getSubmenuBadgeClass, getSubmenuTabClass } from '@/lib/ui-styles';
 import { NeetCodeSheetView } from './NeetCodeSheetView';
 
-export type DsaSheetId = 'neetcode150' | 'neetcode250' | 'striver_a2z';
+export type DsaSheetId = 'neetcode150' | 'neetcode250' | 'striver_a2z' | 'dsa31';
 
 interface DsaSheetConfig {
   id: DsaSheetId;
   label: string;
   problems: NeetCodeProblem[];
   topics: readonly string[];
+  mode?: 'difficulty' | 'division';
 }
 
 const DSA_SHEETS: DsaSheetConfig[] = [
@@ -40,6 +42,13 @@ const DSA_SHEETS: DsaSheetConfig[] = [
     label: "Striver's A2Z DSA",
     problems: STRIVER_A2Z_PROBLEMS,
     topics: STRIVER_A2Z_TOPICS,
+  },
+  {
+    id: 'dsa31',
+    label: 'DSA-31 Sheet',
+    problems: DSA_31_PROBLEMS,
+    topics: DSA_31_TOPICS,
+    mode: 'division',
   },
 ];
 
@@ -63,6 +72,7 @@ export function DsaView({
       neetcode150: 0,
       neetcode250: 0,
       striver_a2z: 0,
+      dsa31: 0,
     };
     for (const sheet of DSA_SHEETS) {
       counts[sheet.id] = sheet.problems.filter((p) =>
@@ -107,6 +117,7 @@ export function DsaView({
         sheetTitle={currentSheet.label}
         problems={currentSheet.problems}
         topics={currentSheet.topics}
+        mode={currentSheet.mode}
         progressMap={neetCodeProgress}
         onToggleSolved={onToggleNeetCodeSolved}
         onToggleRevised={onToggleNeetCodeRevised}

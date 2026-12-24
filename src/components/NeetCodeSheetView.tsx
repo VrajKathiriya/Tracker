@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import {
   BarChart2,
+  BookOpen,
   Check,
   ChevronDown,
   ChevronRight,
@@ -21,10 +22,14 @@ import {
 } from '@/lib/neetcode-data';
 import { NeetCodeProgressMap, ProblemDifficulty } from '@/lib/types';
 
+type SheetMode = 'difficulty' | 'division';
+type BucketKey = 'Easy' | 'Medium' | 'Hard';
+
 interface NeetCodeSheetViewProps {
   sheetTitle: string;
   problems: NeetCodeProblem[];
   topics: readonly string[];
+  mode?: SheetMode;
   progressMap: NeetCodeProgressMap;
   onToggleSolved: (problem: NeetCodeProblem) => void;
   onToggleRevised: (problem: NeetCodeProblem) => void;
@@ -38,6 +43,31 @@ const DIFFICULTY_STYLES: Record<ProblemDifficulty, string> = {
   Medium: 'bg-amber-500/10 text-amber-400 border-amber-500/20',
   Hard: 'bg-rose-500/10 text-rose-400 border-rose-500/20',
 };
+
+const DIVISION_DOT_CLASSES: Record<1 | 2 | 3, string> = {
+  1: 'bg-emerald-400',
+  2: 'bg-amber-400',
+  3: 'bg-rose-400',
+};
+
+const DIVISION_TEXT_CLASSES: Record<1 | 2 | 3, string> = {
+  1: 'text-emerald-400',
+  2: 'text-amber-400',
+  3: 'text-rose-400',
+};
+
+const DIFFICULTY_META: Array<{ key: BucketKey; label: string; textClass: string }> = [
+  { key: 'Easy', label: 'Easy', textClass: 'text-emerald-400' },
+  { key: 'Medium', label: 'Medium', textClass: 'text-amber-400' },
+  { key: 'Hard', label: 'Hard', textClass: 'text-rose-400' },
+];
+
+function getDisplayDifficulty(
+  problem: NeetCodeProblem,
+  isDivisionMode: boolean
+): ProblemDifficulty | undefined {
+  return isDivisionMode ? problem.leetcodeDifficulty : problem.difficulty;
+}
 
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
   const rad = (angleDeg * Math.PI) / 180;
@@ -93,13 +123,15 @@ export function NeetCodeSheetView({
   sheetTitle,
   problems,
   topics,
+  mode = 'difficulty',
   progressMap,
   onToggleSolved,
   onToggleRevised,
   onSaveNote,
 }: NeetCodeSheetViewProps) {
+  const isDivisionMode = mode === 'division';
   const [searchQuery, setSearchQuery] = useState('');
-  const [filterDifficulty, setFilterDifficulty] = useState<'ALL' | ProblemDifficulty>('ALL');
+  const [filterBucket, setFilterBucket] = useState<string>('ALL');
   const [filterStatus, setFilterStatus] = useState<StatusFilter>('ALL');
   const [filterTopic, setFilterTopic] = useState<string>('ALL');
   // Collapsed all by default: track explicitly expanded topic names
@@ -108,10 +140,12 @@ export function NeetCodeSheetView({
   const [noteDraft, setNoteDraft] = useState('');
 
   const stats = useMemo(() => {
-    const totals: Record<ProblemDifficulty, number> = { Easy: 0, Medium: 0, Hard: 0 };
-    const solvedByDiff: Record<ProblemDifficulty, number> = { Easy: 0, Medium: 0, Hard: 0 };
-    const revisedByDiff: Record<ProblemDifficulty, number> = { Easy: 0, Medium: 0, Hard: 0 };
+    const totals: Record<BucketKey, number> = { Easy: 0, Medium: 0, Hard: 0 };
+    const solvedByDiff: Record<BucketKey, number> = { Easy: 0, Medium: 0, Hard: 0 };
+    const revisedByDiff: Record<BucketKey, number> = { Easy: 0, Medium: 0, Hard: 0 };
+    const unrated = { total: 0, solved: 0, revised: 0 };
     const topicCounts: Record<string, { total: number; solved: number; revised: number }> = {};
+    const subtopicCounts: Record<string, { total: number; solved: number }> = {};
 
     for (const topic of topics) {
       topicCounts[topic] = { total: 0, solved: 0, revised: 0 };
@@ -127,12 +161,28 @@ export function NeetCodeSheetView({
       const isSolved = Boolean(state?.solved);
       const isRevised = Boolean(state?.revised);
       const hasNote = Boolean(state?.note?.trim());
+      const diff = getDisplayDifficulty(p, isDivisionMode);
 
-      totals[p.difficulty] += 1;
+      if (diff) {
+        totals[diff] += 1;
+      } else {
+        unrated.total += 1;
+      }
       if (!topicCounts[p.topic]) {
         topicCounts[p.topic] = { total: 0, solved: 0, revised: 0 };
       }
       topicCounts[p.topic].total += 1;
+
+      if (p.subtopic) {
+        const subKey = `${p.topic}::${p.subtopic}`;
+        if (!subtopicCounts[subKey]) {
+          subtopicCounts[subKey] = { total: 0, solved: 0 };
+        }
+        subtopicCounts[subKey].total += 1;
+        if (isSolved) {
+          subtopicCounts[subKey].solved += 1;
+        }
+      }
 
       if (hasNote) {
         totalWithNotes += 1;
@@ -140,7 +190,11 @@ export function NeetCodeSheetView({
 
       if (isSolved) {
         totalSolved += 1;
-        solvedByDiff[p.difficulty] += 1;
+        if (diff) {
+          solvedByDiff[diff] += 1;
+        } else {
+          unrated.solved += 1;
+        }
         topicCounts[p.topic].solved += 1;
         if (!isRevised) {
           needsRevision += 1;
@@ -149,7 +203,11 @@ export function NeetCodeSheetView({
 
       if (isRevised) {
         totalRevised += 1;
-        revisedByDiff[p.difficulty] += 1;
+        if (diff) {
+          revisedByDiff[diff] += 1;
+        } else {
+          unrated.revised += 1;
+        }
         topicCounts[p.topic].revised += 1;
       }
     }
@@ -165,10 +223,12 @@ export function NeetCodeSheetView({
       totals,
       solvedByDiff,
       revisedByDiff,
+      unrated,
       topicCounts,
+      subtopicCounts,
       activeTopics,
     };
-  }, [problems, topics, progressMap]);
+  }, [problems, topics, progressMap, isDivisionMode]);
 
   const filteredByTopic = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -179,7 +239,14 @@ export function NeetCodeSheetView({
 
       const items = problems.filter((p) => {
         if (p.topic !== topic) return false;
-        if (filterDifficulty !== 'ALL' && p.difficulty !== filterDifficulty) return false;
+        const diff = getDisplayDifficulty(p, isDivisionMode);
+        if (filterBucket !== 'ALL') {
+          if (filterBucket === 'OTHER') {
+            if (diff !== undefined) return false;
+          } else if (diff !== filterBucket) {
+            return false;
+          }
+        }
 
         const state = progressMap[p.id];
         const isSolved = Boolean(state?.solved);
@@ -196,6 +263,8 @@ export function NeetCodeSheetView({
           const matchesTitle = p.title.toLowerCase().includes(q);
           const matchesTopic = p.topic.toLowerCase().includes(q);
           const matchesSubtopic = Boolean(p.subtopic && p.subtopic.toLowerCase().includes(q));
+          const matchesDivisionShort =
+            p.division !== undefined && `div ${p.division}`.includes(q);
           const matchesNote = Boolean(state?.note && state.note.toLowerCase().includes(q));
           const matchesLc = p.lcNumber !== undefined && String(p.lcNumber).includes(q);
           const matchesOrder = String(p.number) === q;
@@ -203,6 +272,7 @@ export function NeetCodeSheetView({
             !matchesTitle &&
             !matchesTopic &&
             !matchesSubtopic &&
+            !matchesDivisionShort &&
             !matchesNote &&
             !matchesLc &&
             !matchesOrder
@@ -220,7 +290,7 @@ export function NeetCodeSheetView({
     });
 
     return groups;
-  }, [problems, stats.activeTopics, searchQuery, filterDifficulty, filterStatus, filterTopic, progressMap]);
+  }, [problems, stats.activeTopics, searchQuery, filterBucket, filterStatus, filterTopic, progressMap, isDivisionMode]);
 
   const autoExpandForSearchOrTopic = searchQuery.trim() !== '' || filterTopic !== 'ALL';
 
@@ -269,24 +339,25 @@ export function NeetCodeSheetView({
 
   const hasActiveFilters =
     searchQuery.trim() !== '' ||
-    filterDifficulty !== 'ALL' ||
+    filterBucket !== 'ALL' ||
     filterStatus !== 'ALL' ||
     filterTopic !== 'ALL';
 
   const resetFilters = () => {
     setSearchQuery('');
-    setFilterDifficulty('ALL');
+    setFilterBucket('ALL');
     setFilterStatus('ALL');
     setFilterTopic('ALL');
     setExpandedTopics({});
   };
 
   const handleOpenNoteEditor = (problem: NeetCodeProblem) => {
-    if (editingNoteId === problem.id) {
+    const rowKey = problem.rowKey ?? problem.id;
+    if (editingNoteId === rowKey) {
       setEditingNoteId(null);
       setNoteDraft('');
     } else {
-      setEditingNoteId(problem.id);
+      setEditingNoteId(rowKey);
       setNoteDraft(progressMap[problem.id]?.note || '');
     }
   };
@@ -318,29 +389,26 @@ export function NeetCodeSheetView({
           </div>
 
           <div className="flex items-center justify-between gap-4 my-auto">
-            {/* Easy / Medium / Hard Counts */}
+            {/* Easy / Medium / Hard (+ Other for non-LeetCode rows) Counts */}
             <div className="space-y-3 flex-1 max-w-[165px]">
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="font-semibold text-emerald-400">Easy</span>
-                <span className="font-mono text-zinc-300">
-                  {stats.solvedByDiff.Easy}
-                  <span className="text-zinc-500">/{stats.totals.Easy}</span>
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="font-semibold text-amber-400">Medium</span>
-                <span className="font-mono text-zinc-300">
-                  {stats.solvedByDiff.Medium}
-                  <span className="text-zinc-500">/{stats.totals.Medium}</span>
-                </span>
-              </div>
-              <div className="flex items-center justify-between text-xs sm:text-sm">
-                <span className="font-semibold text-rose-400">Hard</span>
-                <span className="font-mono text-zinc-300">
-                  {stats.solvedByDiff.Hard}
-                  <span className="text-zinc-500">/{stats.totals.Hard}</span>
-                </span>
-              </div>
+              {DIFFICULTY_META.map((bucket) => (
+                <div key={bucket.key} className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className={`font-semibold ${bucket.textClass}`}>{bucket.label}</span>
+                  <span className="font-mono text-zinc-300">
+                    {stats.solvedByDiff[bucket.key]}
+                    <span className="text-zinc-500">/{stats.totals[bucket.key]}</span>
+                  </span>
+                </div>
+              ))}
+              {stats.unrated.total > 0 && (
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className="font-semibold text-zinc-400">Other</span>
+                  <span className="font-mono text-zinc-300">
+                    {stats.unrated.solved}
+                    <span className="text-zinc-500">/{stats.unrated.total}</span>
+                  </span>
+                </div>
+              )}
             </div>
 
             {/* Segmented Multi-Color Horseshoe Gauge */}
@@ -422,25 +490,23 @@ export function NeetCodeSheetView({
             </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 text-[11px] text-zinc-400">
-              <div className="flex items-center gap-3 font-mono">
-                <span>
-                  Easy{' '}
-                  <span className="text-emerald-400 font-semibold">
-                    {stats.revisedByDiff.Easy}/{stats.totals.Easy}
+              <div className="flex flex-wrap items-center gap-3 font-mono">
+                {DIFFICULTY_META.map((bucket) => (
+                  <span key={bucket.key}>
+                    {bucket.label}{' '}
+                    <span className={`${bucket.textClass} font-semibold`}>
+                      {stats.revisedByDiff[bucket.key]}/{stats.totals[bucket.key]}
+                    </span>
                   </span>
-                </span>
-                <span>
-                  Medium{' '}
-                  <span className="text-amber-400 font-semibold">
-                    {stats.revisedByDiff.Medium}/{stats.totals.Medium}
+                ))}
+                {stats.unrated.total > 0 && (
+                  <span>
+                    Other{' '}
+                    <span className="text-zinc-300 font-semibold">
+                      {stats.unrated.revised}/{stats.unrated.total}
+                    </span>
                   </span>
-                </span>
-                <span>
-                  Hard{' '}
-                  <span className="text-rose-400 font-semibold">
-                    {stats.revisedByDiff.Hard}/{stats.totals.Hard}
-                  </span>
-                </span>
+                )}
               </div>
               <span>
                 Pending revision:{' '}
@@ -474,14 +540,17 @@ export function NeetCodeSheetView({
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <select
-                value={filterDifficulty}
-                onChange={(e) => setFilterDifficulty(e.target.value as 'ALL' | ProblemDifficulty)}
+                value={filterBucket}
+                onChange={(e) => setFilterBucket(e.target.value)}
                 className="bg-zinc-950 border border-zinc-800 rounded-lg px-2.5 py-1.5 text-xs text-zinc-300 focus:outline-none focus:border-indigo-500 cursor-pointer"
               >
                 <option value="ALL">All Difficulties</option>
-                <option value="Easy">Easy</option>
-                <option value="Medium">Medium</option>
-                <option value="Hard">Hard</option>
+                {DIFFICULTY_META.map((bucket) => (
+                  <option key={bucket.key} value={bucket.key}>
+                    {bucket.label}
+                  </option>
+                ))}
+                {stats.unrated.total > 0 && <option value="OTHER">Other (Non-LC)</option>}
               </select>
 
               <select
@@ -626,11 +695,14 @@ export function NeetCodeSheetView({
                     <div className="flex items-center justify-between gap-3 px-4 sm:px-5 py-2 border-b border-zinc-800/80 bg-zinc-950/70 text-[10px] uppercase tracking-wider font-semibold text-zinc-500">
                       <div className="flex items-center gap-3 min-w-0 flex-1">
                         <span className="w-5 text-center shrink-0">Done</span>
-                        <span className="w-7 shrink-0">#</span>
+                        <span className="w-8 shrink-0">#</span>
                         <span>Question</span>
                       </div>
                       <div className="flex items-center gap-2 sm:gap-3 shrink-0">
                         <span className="w-16 text-center">Difficulty</span>
+                        {isDivisionMode && (
+                          <span className="w-14 text-center hidden sm:inline">Approach</span>
+                        )}
                         <span className="w-10 text-center">Notes</span>
                         <span className="w-14 text-center">Revised</span>
                       </div>
@@ -638,26 +710,51 @@ export function NeetCodeSheetView({
 
                     <div className="divide-y divide-zinc-800/70">
                       {items.map((problem, rowIdx) => {
+                        const rowKey = problem.rowKey ?? problem.id;
                         const state = progressMap[problem.id];
                         const isSolved = Boolean(state?.solved);
                         const isRevised = Boolean(state?.revised);
                         const savedNote = state?.note?.trim() || '';
                         const hasNote = Boolean(savedNote);
-                        const isEditingNote = editingNoteId === problem.id;
+                        const isEditingNote = editingNoteId === rowKey;
                         const isLastRow = rowIdx === items.length - 1;
                         const prevSubtopic = rowIdx > 0 ? items[rowIdx - 1].subtopic : undefined;
                         const showSubtopicHeader =
                           Boolean(problem.subtopic) && problem.subtopic !== prevSubtopic;
+                        const subCounts = problem.subtopic
+                          ? stats.subtopicCounts[`${problem.topic}::${problem.subtopic}`]
+                          : undefined;
                         const itemUrl = problem.url ?? getLeetCodeUrl(problem.slug);
+                        const displayDiff = getDisplayDifficulty(problem, isDivisionMode);
 
                         return (
                           <div
-                            key={problem.id}
+                            key={rowKey}
                             className={`${isLastRow && !isEditingNote ? 'rounded-b-xl' : ''}`}
                           >
                             {showSubtopicHeader && (
-                              <div className="px-4 sm:px-5 py-1.5 bg-zinc-900/80 border-b border-zinc-800/70 text-[11px] font-semibold text-indigo-300/90 flex items-center justify-between">
-                                <span>{problem.subtopic}</span>
+                              <div className="px-4 sm:px-5 py-1.5 bg-zinc-900/80 border-b border-zinc-800/70 text-[11px] font-semibold text-indigo-300/90 flex items-center justify-between gap-2">
+                                <span className="flex items-center gap-2">
+                                  {isDivisionMode && problem.division && (
+                                    <span
+                                      className={`w-2 h-2 rounded-full ${DIVISION_DOT_CLASSES[problem.division]}`}
+                                    />
+                                  )}
+                                  <span
+                                    className={
+                                      isDivisionMode && problem.division
+                                        ? DIVISION_TEXT_CLASSES[problem.division]
+                                        : ''
+                                    }
+                                  >
+                                    {problem.subtopic}
+                                  </span>
+                                </span>
+                                {isDivisionMode && subCounts && (
+                                  <span className="font-mono text-[10px] text-zinc-400">
+                                    {subCounts.solved} / {subCounts.total}
+                                  </span>
+                                )}
                               </div>
                             )}
                             <div
@@ -735,15 +832,48 @@ export function NeetCodeSheetView({
                                 )}
                               </div>
 
-                              {/* End: Difficulty + Notes (File Icon with Hover Preview & Click Editor) + Revision Checkbox */}
+                              {/* End: Difficulty + Optional Approach + Notes + Revision Checkbox */}
                               <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-                                <span
-                                  className={`px-2 py-0.5 rounded text-[10px] font-semibold border w-16 text-center ${
-                                    DIFFICULTY_STYLES[problem.difficulty]
-                                  }`}
-                                >
-                                  {problem.difficulty}
-                                </span>
+                                {displayDiff ? (
+                                  <span
+                                    className={`px-2 py-0.5 rounded text-[10px] font-semibold border w-16 text-center whitespace-nowrap ${
+                                      DIFFICULTY_STYLES[displayDiff]
+                                    }`}
+                                    title={
+                                      isDivisionMode
+                                        ? `LeetCode difficulty: ${displayDiff}`
+                                        : undefined
+                                    }
+                                  >
+                                    {displayDiff}
+                                  </span>
+                                ) : (
+                                  <span
+                                    className="w-16 text-center text-xs text-zinc-600"
+                                    title="Not a LeetCode problem"
+                                  >
+                                    –
+                                  </span>
+                                )}
+
+                                {isDivisionMode && (
+                                  <div className="w-14 hidden sm:flex items-center justify-center">
+                                    {problem.approachUrl ? (
+                                      <a
+                                        href={problem.approachUrl}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="w-7 h-7 flex items-center justify-center rounded-lg border border-transparent text-zinc-400 hover:text-indigo-300 hover:bg-indigo-500/10 hover:border-indigo-500/25 transition"
+                                        title={`Read approach for ${problem.title}`}
+                                        aria-label={`Read approach for ${problem.title}`}
+                                      >
+                                        <BookOpen className="w-3.5 h-3.5" />
+                                      </a>
+                                    ) : (
+                                      <span className="text-zinc-600 text-xs">–</span>
+                                    )}
+                                  </div>
+                                )}
 
                                 {/* Notes Column */}
                                 <div className="relative w-10 flex items-center justify-center group/note">

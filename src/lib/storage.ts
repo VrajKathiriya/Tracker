@@ -21,6 +21,7 @@ import {
   LEGACY_STRIVER_ROW_UUID_TO_CANONICAL,
   STRIVER_A2Z_PROBLEMS,
 } from './striver-a2z-data';
+import { DSA_31_PROBLEMS } from './dsa-31-data';
 
 const LOCAL_STORAGE_KEYS = {
   SESSIONS: 'roadmap_sessions',
@@ -231,11 +232,12 @@ export async function deleteStudySession(id: string): Promise<void> {
 }
 
 // -------------------------------------------------------------
-// 2. DSA CHECKLIST PROGRESS (NeetCode 150/250 shared + Striver A2Z, backed by problems_log)
+// 2. DSA CHECKLIST PROGRESS (NeetCode 150/250, Striver A2Z & DSA-31 synced via problems_log)
 // -------------------------------------------------------------
 const ALL_DSA_PROBLEMS: NeetCodeProblem[] = [
   ...NEETCODE_250_PROBLEMS,
   ...STRIVER_A2Z_PROBLEMS,
+  ...DSA_31_PROBLEMS,
 ];
 
 function resolveProblemRowUuid(problem: NeetCodeProblem): string {
@@ -248,12 +250,17 @@ function resolveProblemUrl(problem: NeetCodeProblem): string {
 }
 
 const allDsaIdSet = new Set<string>(ALL_DSA_PROBLEMS.map((p) => p.id));
-const dsaIdByRowId = new Map<string, string>(
-  ALL_DSA_PROBLEMS.map((p) => [resolveProblemRowUuid(p), p.id])
-);
-const dsaRowIdByProblemId = new Map<string, string>(
-  ALL_DSA_PROBLEMS.map((p) => [p.id, resolveProblemRowUuid(p)])
-);
+const dsaIdByRowId = new Map<string, string>();
+const dsaRowIdByProblemId = new Map<string, string>();
+for (const p of ALL_DSA_PROBLEMS) {
+  const rowId = resolveProblemRowUuid(p);
+  if (!dsaIdByRowId.has(rowId)) {
+    dsaIdByRowId.set(rowId, p.id);
+  }
+  if (!dsaRowIdByProblemId.has(p.id)) {
+    dsaRowIdByProblemId.set(p.id, rowId);
+  }
+}
 const neetCodeIdByTitle = new Map<string, string>(
   NEETCODE_250_PROBLEMS.map((p) => [p.title.toLowerCase(), p.id])
 );
